@@ -1,0 +1,689 @@
+{
+  "version": "1.0.0",
+  "description": "Catálogo de categorías, subcategorías y reglas de clasificación para finanzas-consolidador.",
+  "defaultCategory": "sin_clasificar",
+  "defaultSubcategory": "por_revisar",
+  "accounts": {
+    "amazon_chase": {
+      "id": "amazon_chase",
+      "name": "Amazon Chase",
+      "institution": "Chase",
+      "maskedNumber": "XXXX XXXX XXXX 1289",
+      "nativeCurrency": "USD"
+    },
+    "bbva_oro": {
+      "id": "bbva_oro",
+      "name": "Tarjeta Oro BBVA",
+      "institution": "BBVA",
+      "maskedNumber": "XXXXXX2608",
+      "nativeCurrency": "MXN"
+    }
+  },
+  "categories": [
+    {
+      "id": "supermercado",
+      "label": "Supermercado y Despensa",
+      "color": "#2E7D32",
+      "subcategories": [
+        {
+          "id": "costco_sucursal",
+          "label": "Costco Sucursal Física",
+          "keywords": [
+            "COSTCO GUADALAJARA",
+            "COSTCO WHSE",
+            "COSTCO MEXICO"
+          ]
+        },
+        {
+          "id": "walmart_sucursal",
+          "label": "Walmart Sucursal Física",
+          "keywords": [
+            "SUPER CENTER",
+            "SUPERCENTER",
+            "WALMART",
+            "WAL-MART",
+            "WAL MART"
+          ]
+        },
+        {
+          "id": "oxxo_sucursal",
+          "label": "OXXO Sucursal Física",
+          "keywords": [
+            "OXXO"
+          ]
+        },
+        {
+          "id": "supermercados_generales",
+          "label": "Otros Supermercados",
+          "keywords": [
+            "HEB",
+            "SORIANA",
+            "LA COMER",
+            "FRESKO",
+            "CITY MARKET",
+            "CHEDRAUI",
+            "SAMS CLUB",
+            "7-ELEVEN",
+            "FRUTERIA",
+            "CREMERIA",
+            "CARNES",
+            "GLAMUROSO",
+            "GLAMOUROSO",
+            "MISCELANEA",
+            "BODEGA",
+            "CAFISON",
+            "SUKARNE",
+            "MERCADO"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "compras_en_linea",
+      "label": "Compras en Línea y Retail",
+      "color": "#1565C0",
+      "subcategories": [
+        {
+          "id": "costco_en_linea",
+          "label": "Costco",
+          "keywords": [
+            "E COMMERCE COSTCO HUIXQUILUCAN",
+            "E COMMERCE COSTCO",
+            "COSTCO.COM.MX",
+            "COSTCO ONLINE"
+          ]
+        },
+        {
+          "id": "amazon",
+          "label": "Amazon",
+          "keywords": [
+            "AMAZON",
+            "AMZN MKTP",
+            "AMAZON.COM.MX",
+            "AMAZON.COM"
+          ]
+        },
+        {
+          "id": "mercado_libre",
+          "label": "Mercado Libre",
+          "keywords": [
+            "MERCADO LIBRE",
+            "MERCADOLIBRE",
+            "MERCADO PAGO",
+            "MERCADOPAGO",
+            "MERPAGO"
+          ]
+        },
+        {
+          "id": "walmart",
+          "label": "Walmart",
+          "keywords": [
+            "WALMART VENTA EN LIN",
+            "WALMART.COM.MX",
+            "WALMART ONLINE"
+          ]
+        },
+        {
+          "id": "tiendas_departamentales_y_retail",
+          "label": "Tiendas Departamentales y Retail",
+          "keywords": [
+            "LIVERPOOL",
+            "PALACIO DE HIERRO",
+            "HOME DEPOT",
+            "IKEA",
+            "TARGET",
+            "BEST BUY"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "alimentos_y_bebidas",
+      "label": "Alimentos y Bebidas",
+      "color": "#EF6C00",
+      "subcategories": [
+        {
+          "id": "delivery",
+          "label": "Comida a Domicilio",
+          "keywords": [
+            "UBER EATS",
+            "UBER *EATS",
+            "UBEREATS",
+            "RAPPI",
+            "DIDI FOOD",
+            "SUPER DIDI",
+            "DOORDASH",
+            "FOOD"
+          ]
+        },
+        {
+          "id": "restaurantes",
+          "label": "Restaurantes",
+          "keywords": [
+            "RESTAURANTE",
+            "RESTAURANT",
+            "PAYCLIP*REST",
+            "REST ",
+            "REST",
+            "TAQUERIA",
+            "TACOS",
+            "BARRA",
+            "BAR EL DEPOSITO",
+            "DEPOSITO PORFIRIO",
+            "CARLS JR",
+            "OTATES",
+            "BPK*REFACC AMERICAS",
+            "POPEYES",
+            "WINGS",
+            "SUSHI",
+            "PIZZA",
+            "BURGER"
+          ]
+        },
+        {
+          "id": "cafeterias",
+          "label": "Cafeterías y Panaderías",
+          "keywords": [
+            "STARBUCKS",
+            "CAFE",
+            "COFFEE",
+            "PANADERIA",
+            "MARISA"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "transporte_y_movilidad",
+      "label": "Transporte y Movilidad",
+      "color": "#00838F",
+      "subcategories": [
+        {
+          "id": "gasolina",
+          "label": "Gasolina",
+          "keywords": [
+            "GASOLINERA",
+            "PEMEX",
+            "PMX",
+            "SERV RAYO",
+            "SHELL",
+            "MOBIL",
+            "BP ",
+            "COSTCO GAS",
+            "OXXO GAS",
+            "OCTANO"
+          ]
+        },
+        {
+          "id": "apps_transporte",
+          "label": "Apps de Transporte",
+          "keywords": [
+            "UBER TRIP",
+            "UBER *TRIP",
+            "UBER RIDES",
+            "UBER RIDE",
+            "UBER",
+            "DIDI RIDES",
+            "DIDIMX",
+            "DIDI MX",
+            "OPENPAY*DIDI",
+            "OMNIBUS",
+            "ETN WEB"
+          ]
+        },
+        {
+          "id": "estacionamiento_y_casetas",
+          "label": "Estacionamiento y Casetas",
+          "keywords": [
+            "ESTACIONAMIENTO",
+            "PARKING",
+            "PARKIMOVI",
+            "KIGO",
+            "SRIA",
+            "PASE",
+            "IAVE",
+            "TELEVIA",
+            "CAPUFE"
+          ]
+        },
+        {
+          "id": "mantenimiento_auto",
+          "label": "Mantenimiento y Seguro Auto",
+          "keywords": [
+            "AUTOZONE",
+            "LLANTAS",
+            "SERVICIO AUTOMOTRIZ",
+            "VERIFICACION",
+            "MAZDA"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "hogar_y_servicios",
+      "label": "Hogar y Servicios",
+      "color": "#5D4037",
+      "subcategories": [
+        {
+          "id": "internet_y_telefonia",
+          "label": "Internet y Telefonía",
+          "keywords": [
+            "TELMEX",
+            "TOTALPLAY",
+            "IZZI",
+            "MEGACABLE",
+            "TELCEL",
+            "AT&T",
+            "STARLINK"
+          ]
+        },
+        {
+          "id": "servicios_basicos",
+          "label": "Luz, Agua y Gas",
+          "keywords": [
+            "CFE",
+            "SIAPA",
+            "GAS NATURAL",
+            "NATURGY"
+          ]
+        },
+        {
+          "id": "mantenimiento_hogar",
+          "label": "Mantenimiento del Hogar",
+          "keywords": [
+            "FERRETERIA",
+            "PLOMERIA",
+            "LIMPIEZA"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "suscripciones_y_digital",
+      "label": "Suscripciones y Servicios Digitales",
+      "color": "#6A1B9A",
+      "subcategories": [
+        {
+          "id": "streaming",
+          "label": "Streaming y Entretenimiento Digital",
+          "keywords": [
+            "NETFLIX",
+            "SPOTIFY",
+            "DISNEY PLUS",
+            "DISNEY+",
+            "YOUTUBE PREMIUM",
+            "GOOGLE TV",
+            "HBO",
+            "MAX.COM",
+            "APPLE.COM/BILL"
+          ]
+        },
+        {
+          "id": "software_y_nube",
+          "label": "Software, IA y Nube",
+          "keywords": [
+            "GOOGLE ONE",
+            "GOOGLE *CLOUD",
+            "GOOGLE",
+            "OPENAI",
+            "CHATGPT",
+            "ANTHROPIC",
+            "GITHUB",
+            "MICROSOFT",
+            "ICLOUD"
+          ]
+        },
+        {
+          "id": "membresias",
+          "label": "Membresías",
+          "keywords": [
+            "AMAZON PRIME",
+            "PRIME VIDEO",
+            "MEMBRESIA COSTCO"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "salud_y_bienestar",
+      "label": "Salud y Bienestar",
+      "color": "#C62828",
+      "subcategories": [
+        {
+          "id": "farmacia",
+          "label": "Farmacias",
+          "keywords": [
+            "FARMACIA GUADALAJARA",
+            "FARMACIAS DEL AHORRO",
+            "BENAVIDES",
+            "SAN PABLO",
+            "FARMACIA",
+            "FARM",
+            "FAR GUAD",
+            "F AHORRO"
+          ]
+        },
+        {
+          "id": "medicos_y_laboratorios",
+          "label": "Médicos, Hospitales y Laboratorios",
+          "keywords": [
+            "HOSPITAL",
+            "HOSP",
+            "CLINICA",
+            "LABORATORIO",
+            "CHOPO",
+            "SALUD DIGNA",
+            "DENTAL",
+            "DR ",
+            "DR.",
+            "DRA ",
+            "DRA."
+          ]
+        },
+        {
+          "id": "gimnasio_y_deporte",
+          "label": "Gimnasio y Deporte",
+          "keywords": [
+            "SMART FIT",
+            "SPORTS WORLD",
+            "DECATHLON",
+            "GIMNASIO"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "viajes_y_entretenimiento",
+      "label": "Viajes y Entretenimiento",
+      "color": "#0277BD",
+      "subcategories": [
+        {
+          "id": "vuelos_y_hospedaje",
+          "label": "Vuelos y Hospedaje",
+          "keywords": [
+            "AEROMEXICO",
+            "VOLARIS",
+            "VIVA AEROBUS",
+            "UNITED",
+            "AMERICAN AIRLINES",
+            "AIRBNB",
+            "HOTEL",
+            "BOOKING.COM",
+            "EXPEDIA"
+          ]
+        },
+        {
+          "id": "cine_y_eventos",
+          "label": "Cine, Conciertos y Eventos",
+          "keywords": [
+            "CINEPOLIS",
+            "CINEMEX",
+            "TICKETMASTER",
+            "BOLETIA",
+            "DOLPHY"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "educacion",
+      "label": "Educación",
+      "color": "#283593",
+      "subcategories": [
+        {
+          "id": "cursos_y_libros",
+          "label": "Cursos, Libros y Certificaciones",
+          "keywords": [
+            "UDEMY",
+            "COURSERA",
+            "PLATZI",
+            "KINDLE",
+            "GANDHI",
+            "PORRUA"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "financiero_y_bonificaciones",
+      "label": "Financiero, Pagos y Bonificaciones",
+      "color": "#455A64",
+      "subcategories": [
+        {
+          "id": "bonificaciones_y_cashback",
+          "label": "Bonificaciones, Promociones y Cashback",
+          "keywords": [
+            "BONIFICACION",
+            "HOT SALE",
+            "CASHBACK",
+            "CASH BACK",
+            "PROMO CREDIT",
+            "REWARDS CREDIT"
+          ]
+        },
+        {
+          "id": "seguro_de_vida",
+          "label": "Seguro de Vida",
+          "keywords": [
+            "POTOSI"
+          ]
+        },
+        {
+          "id": "comisiones_e_intereses",
+          "label": "Comisiones, Anualidad e Intereses",
+          "keywords": [
+            "ANUALIDAD",
+            "COMISION",
+            "ADM.TAR.TIT",
+            "ADMINISTRACION TARJ",
+            "INTERESES",
+            "ANNUAL FEE",
+            "INTEREST CHARGE",
+            "LATE FEE"
+          ]
+        },
+        {
+          "id": "pagos_tarjeta",
+          "label": "Pagos a Tarjeta (Excluidos de Gasto)",
+          "keywords": [
+            "PAGO TARJETA",
+            "PAGO TDC",
+            "BMOVIL.PAGO TDC",
+            "SU PAGO GRACIAS",
+            "ABONO POR PAGO",
+            "PAYMENT THANK YOU",
+            "AUTOMATIC PAYMENT"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "sin_clasificar",
+      "label": "Sin Clasificar",
+      "color": "#9E9E9E",
+      "subcategories": [
+        {
+          "id": "por_revisar",
+          "label": "Por Revisar",
+          "keywords": []
+        }
+      ]
+    }
+  ],
+  "merchantRules": [
+    {
+      "id": "costco_online_huixquilucan",
+      "priority": 10,
+      "matchType": "contains",
+      "pattern": "E COMMERCE COSTCO HUIXQUILUCAN",
+      "merchantNormalized": "Costco En Línea",
+      "categoryId": "compras_en_linea",
+      "subcategoryId": "costco_en_linea",
+      "channel": "online"
+    },
+    {
+      "id": "costco_online_generic",
+      "priority": 20,
+      "matchType": "contains",
+      "pattern": "E COMMERCE COSTCO",
+      "merchantNormalized": "Costco En Línea",
+      "categoryId": "compras_en_linea",
+      "subcategoryId": "costco_en_linea",
+      "channel": "online"
+    },
+    {
+      "id": "costco_gas",
+      "priority": 25,
+      "matchType": "contains",
+      "pattern": "COSTCO GAS",
+      "merchantNormalized": "Costco Gasolina",
+      "categoryId": "transporte_y_movilidad",
+      "subcategoryId": "gasolina",
+      "channel": "physical"
+    },
+    {
+      "id": "oxxo_gas",
+      "priority": 26,
+      "matchType": "contains",
+      "pattern": "OXXO GAS",
+      "merchantNormalized": "OXXO Gas",
+      "categoryId": "transporte_y_movilidad",
+      "subcategoryId": "gasolina",
+      "channel": "physical"
+    },
+    {
+      "id": "costco_guadalajara_physical",
+      "priority": 30,
+      "matchType": "contains",
+      "pattern": "COSTCO GUADALAJARA",
+      "merchantNormalized": "Costco Guadalajara",
+      "categoryId": "supermercado",
+      "subcategoryId": "costco_sucursal",
+      "channel": "physical"
+    },
+    {
+      "id": "bbva_hot_sale_bonus",
+      "priority": 40,
+      "accountId": "bbva_oro",
+      "matchType": "regex",
+      "pattern": "BONIF(ICACION)?.*HOT\\s*SALE|HOT\\s*SALE.*BONIF",
+      "merchantNormalized": "BBVA Bonificación Hot Sale",
+      "categoryId": "financiero_y_bonificaciones",
+      "subcategoryId": "bonificaciones_y_cashback",
+      "channel": "other",
+      "transactionTypeOverride": "bonus"
+    },
+    {
+      "id": "amazon_prime_subscription",
+      "priority": 50,
+      "matchType": "regex",
+      "pattern": "AMAZON\\s*PRIME|PRIME\\s*VIDEO",
+      "merchantNormalized": "Amazon Prime",
+      "categoryId": "suscripciones_y_digital",
+      "subcategoryId": "membresias",
+      "channel": "subscription"
+    },
+    {
+      "id": "amazon_marketplace",
+      "priority": 60,
+      "matchType": "regex",
+      "pattern": "AMAZON|AMZN\\s*MKTP",
+      "merchantNormalized": "Amazon",
+      "categoryId": "compras_en_linea",
+      "subcategoryId": "amazon",
+      "channel": "online"
+    },
+    {
+      "id": "walmart_venta_en_linea",
+      "priority": 62,
+      "matchType": "regex",
+      "pattern": "WALMART\\s+VENTA\\s+EN\\s+LIN|WALMART\\.COM\\.MX|WALMART\\s+ONLINE",
+      "merchantNormalized": "Walmart En Línea",
+      "categoryId": "compras_en_linea",
+      "subcategoryId": "walmart",
+      "channel": "online"
+    },
+    {
+      "id": "walmart_sucursal_fisica",
+      "priority": 63,
+      "matchType": "regex",
+      "pattern": "SUPER\\s*CENTER|WAL[\\s-]*MART",
+      "merchantNormalized": "Walmart Sucursal",
+      "categoryId": "supermercado",
+      "subcategoryId": "walmart_sucursal",
+      "channel": "physical"
+    },
+    {
+      "id": "oxxo_sucursal_fisica",
+      "priority": 65,
+      "matchType": "contains",
+      "pattern": "OXXO",
+      "merchantNormalized": "OXXO",
+      "categoryId": "supermercado",
+      "subcategoryId": "oxxo_sucursal",
+      "channel": "physical"
+    },
+    {
+      "id": "mercado_pago_online",
+      "priority": 64,
+      "matchType": "regex",
+      "pattern": "MERCADO\\s*PAGO|MERCADO\\s*LIBRE|MERPAGO",
+      "merchantNormalized": "Mercado Pago",
+      "categoryId": "compras_en_linea",
+      "subcategoryId": "mercado_libre",
+      "channel": "online"
+    },
+    {
+      "id": "etn_transporte",
+      "priority": 66,
+      "matchType": "regex",
+      "pattern": "\\bETN\\b",
+      "merchantNormalized": "ETN",
+      "categoryId": "transporte_y_movilidad",
+      "subcategoryId": "apps_transporte",
+      "channel": "online"
+    }
+  ],
+  "transactionTypeRules": {
+    "paymentPatterns": [
+      "PAGO TARJETA",
+      "PAGO TDC",
+      "BMOVIL.PAGO TDC",
+      "SU PAGO GRACIAS",
+      "ABONO POR PAGO",
+      "PAGO RECIBIDO",
+      "PAYMENT THANK YOU",
+      "AUTOMATIC PAYMENT"
+    ],
+    "bonusPatterns": [
+      "BONIFICACION",
+      "BONIF ",
+      "HOT SALE",
+      "CASHBACK",
+      "CASH BACK",
+      "REWARDS CREDIT",
+      "PROMO CREDIT"
+    ],
+    "refundPatterns": [
+      "DEVOLUCION",
+      "REEMBOLSO",
+      "REFUND",
+      "RETURN",
+      "CANCELACION",
+      "CREDIT VOUCHER"
+    ],
+    "feePatterns": [
+      "ANUALIDAD",
+      "COMISION",
+      "ADM.TAR.TIT",
+      "ADMINISTRACION TARJ",
+      "ANNUAL FEE",
+      "LATE FEE",
+      "FOREIGN TRANSACTION FEE"
+    ],
+    "interestPatterns": [
+      "INTERESES",
+      "INTEREST CHARGE"
+    ]
+  }
+}

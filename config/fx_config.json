@@ -1,0 +1,18 @@
+{
+  "version": "1.0.0",
+  "description": "Configuración de tipo de cambio de referencia para consolidar movimientos entre Amazon Chase (USD) y Tarjeta Oro BBVA (MXN).",
+  "baseCurrency": "MXN",
+  "referenceFxRateMxnPerUsd": 17.7,
+  "referenceFxRateUsdPerMxn": 0.056497,
+  "strategy": {
+    "preferStatementExchgRate": true,
+    "fallbackToMonthlyOverride": true,
+    "fallbackToReferenceRate": true,
+    "noBalancingBuckets": true
+  },
+  "monthlyOverrides": {},
+  "notes": [
+    "Si Amazon Chase reporta EXCHG RATE y monto original en MXN, se conserva la conversión exacta del estado de cuenta.",
+    "Cuando no existe EXCHG RATE explícito, se aplica referenceFxRateMxnPerUsd (17.70 MXN/USD) sin generar bolsas de cuadre."
+  ]
+}

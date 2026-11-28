@@ -1,0 +1,183 @@
+import type { AccountId, AccountMetadata, CurrencyCode, MsiActivePlanSummary } from '../types/finanzas';
+import { formatMoney, pickCurrencyValue } from '../utils/format';
+
+interface AccountMetric {
+  grossMxn: number;
+  refundsMxn: number;
+  netMxn: number;
+  grossUsd: number;
+  refundsUsd: number;
+  netUsd: number;
+  count: number;
+}
+
+interface KpiCardsProps {
+  currency: CurrencyCode;
+  periodLabel: string;
+  grossMxn: number;
+  refundsMxn: number;
+  netMxn: number;
+  grossUsd: number;
+  refundsUsd: number;
+  netUsd: number;
+  newChargesMxn: number;
+  msiInstallmentsMxn: number;
+  newChargesUsd: number;
+  msiInstallmentsUsd: number;
+  spendTransactionCount: number;
+  byAccount: Record<AccountId, AccountMetric>;
+  accounts: Record<AccountId, AccountMetadata>;
+  activeMsiPlans: MsiActivePlanSummary[];
+  referenceFxRate: number;
+}
+
+export function KpiCards({
+  currency,
+  periodLabel,
+  grossMxn,
+  refundsMxn,
+  netMxn,
+  grossUsd,
+  refundsUsd,
+  netUsd,
+  newChargesMxn,
+  msiInstallmentsMxn,
+  newChargesUsd,
+  msiInstallmentsUsd,
+  spendTransactionCount,
+  byAccount,
+  accounts,
+  activeMsiPlans,
+  referenceFxRate,
+}: KpiCardsProps) {
+  const net = pickCurrencyValue(netMxn, netUsd, currency);
+  const gross = pickCurrencyValue(grossMxn, grossUsd, currency);
+  const refunds = pickCurrencyValue(refundsMxn, refundsUsd, currency);
+  const newCharges = pickCurrencyValue(newChargesMxn, newChargesUsd, currency);
+  const msiCarried = pickCurrencyValue(msiInstallmentsMxn, msiInstallmentsUsd, currency);
+
+  const totalMsiRemaining = activeMsiPlans.reduce(
+    (sum, plan) =>
+      sum + pickCurrencyValue(plan.remainingBalanceMxn, plan.remainingBalanceUsd, currency),
+    0,
+  );
+  const totalMsiMonthly = activeMsiPlans.reduce((sum, plan) => {
+    const monthlyMxn =
+      plan.currency === 'USD'
+        ? plan.monthlyInstallmentAmount * referenceFxRate
+        : plan.monthlyInstallmentAmount;
+    const monthlyUsd =
+      plan.currency === 'USD'
+        ? plan.monthlyInstallmentAmount
+        : plan.monthlyInstallmentAmount / referenceFxRate;
+    return sum + pickCurrencyValue(monthlyMxn, monthlyUsd, currency);
+  }, 0);
+
+  const chaseNet = pickCurrencyValue(
+    byAccount.amazon_chase.netMxn,
+    byAccount.amazon_chase.netUsd,
+    currency,
+  );
+  const bbvaNet = pickCurrencyValue(
+    byAccount.bbva_oro.netMxn,
+    byAccount.bbva_oro.netUsd,
+    currency,
+  );
+  const absTotalAccountNet = Math.max(Math.abs(chaseNet) + Math.abs(bbvaNet), 1);
+  const chasePct = Math.round((Math.max(chaseNet, 0) / absTotalAccountNet) * 100);
+  const bbvaPct = Math.max(0, 100 - chasePct);
+
+  return (
+    <section className="kpi-section" aria-label="Resumen financiero">
+      <div className="kpi-grid">
+        <article className="card kpi-card kpi-card--accent">
+          <div className="kpi-card__header">
+            <span className="kpi-card__label">Gasto Neto ({periodLabel})</span>
+            <span className="pill pill--neutral">{spendTransactionCount} mov.</span>
+          </div>
+          <div className="kpi-card__value tabular-nums">{formatMoney(net, currency)}</div>
+          <p className="kpi-card__sub">
+            Bruto menos reembolsos/bonificaciones · sin bolsas de cuadre
+          </p>
+        </article>
+
+        <article className="card kpi-card">
+          <div className="kpi-card__header">
+            <span className="kpi-card__label">Gasto Bruto</span>
+            <span className="kpi-card__tag">Cargos del periodo</span>
+          </div>
+          <div className="kpi-card__value tabular-nums">{formatMoney(gross, currency)}</div>
+          <div className="kpi-card__split tabular-nums">
+            <span>
+              Compras nuevas: <strong>{formatMoney(newCharges, currency)}</strong>
+            </span>
+            <span>
+              MSI arrastrados: <strong>{formatMoney(msiCarried, currency)}</strong>
+            </span>
+          </div>
+        </article>
+
+        <article className="card kpi-card">
+          <div className="kpi-card__header">
+            <span className="kpi-card__label">Reembolsos y Bonificaciones</span>
+            <span className="pill pill--positive">Trazables</span>
+          </div>
+          <div className="kpi-card__value kpi-card__value--positive tabular-nums">
+            {refunds > 0 ? `-${formatMoney(refunds, currency)}` : formatMoney(0, currency)}
+          </div>
+          <p className="kpi-card__sub">
+            Devoluciones, créditos y promociones (ej. Hot Sale BBVA)
+          </p>
+        </article>
+
+        <article className="card kpi-card">
+          <div className="kpi-card__header">
+            <span className="kpi-card__label">Saldo MSI Pendiente</span>
+            <span className="pill pill--warning">{activeMsiPlans.length} planes activos</span>
+          </div>
+          <div className="kpi-card__value tabular-nums">
+            {formatMoney(totalMsiRemaining, currency)}
+          </div>
+          <p className="kpi-card__sub tabular-nums">
+            Compromiso mensual estimado: <strong>{formatMoney(totalMsiMonthly, currency)}</strong>
+          </p>
+        </article>
+      </div>
+
+      <div className="card accounts-strip">
+        <div className="accounts-strip__item">
+          <div className="accounts-strip__title">
+            <span className="dot dot--chase" />
+            <strong>{accounts.amazon_chase?.name ?? 'Amazon Chase'}</strong>
+            <span className="muted">{accounts.amazon_chase?.maskedNumber ?? 'XXXX 1289'} · USD</span>
+          </div>
+          <div className="accounts-strip__metrics tabular-nums">
+            <span className="accounts-strip__net">{formatMoney(chaseNet, currency)}</span>
+            <span className="muted">
+              ({formatMoney(byAccount.amazon_chase.netUsd, 'USD')} nativo · {byAccount.amazon_chase.count} mov.)
+            </span>
+          </div>
+        </div>
+
+        <div className="accounts-strip__bar" aria-label="Proporción entre tarjetas">
+          <div className="accounts-strip__fill accounts-strip__fill--chase" style={{ width: `${chasePct}%` }} />
+          <div className="accounts-strip__fill accounts-strip__fill--bbva" style={{ width: `${bbvaPct}%` }} />
+        </div>
+
+        <div className="accounts-strip__item accounts-strip__item--right">
+          <div className="accounts-strip__title">
+            <span className="dot dot--bbva" />
+            <strong>{accounts.bbva_oro?.name ?? 'Tarjeta Oro BBVA'}</strong>
+            <span className="muted">{accounts.bbva_oro?.maskedNumber ?? 'XXXXXX2608'} · MXN</span>
+          </div>
+          <div className="accounts-strip__metrics tabular-nums">
+            <span className="accounts-strip__net">{formatMoney(bbvaNet, currency)}</span>
+            <span className="muted">
+              ({formatMoney(byAccount.bbva_oro.netMxn, 'MXN')} nativo · {byAccount.bbva_oro.count} mov.)
+            </span>
+          </div>
+        </div>
+      </div>
+    </section>
+  );
+}
