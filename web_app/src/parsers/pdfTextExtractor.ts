@@ -4,19 +4,24 @@
  * de estados de cuenta de Chase y BBVA.
  */
 
-interface PositionedItem {
+export interface PositionedItem {
   str: string;
   x: number;
   y: number;
   width: number;
 }
 
-interface VisualLine {
+export interface VisualLine {
   y: number;
   items: PositionedItem[];
 }
 
-export function reconstructLinesFromTextItems(items: PositionedItem[]): string {
+export interface ExtractedPdfDocument {
+  text: string;
+  pages: VisualLine[][];
+}
+
+export function groupItemsIntoVisualLines(items: PositionedItem[]): VisualLine[] {
   const lines: VisualLine[] = [];
   const yTolerance = 2.6;
 
@@ -41,7 +46,6 @@ export function reconstructLinesFromTextItems(items: PositionedItem[]): string {
   // En PDF el eje Y crece hacia arriba, así que ordenamos descendente por Y.
   lines.sort((a, b) => b.y - a.y);
 
-  const outputLines: string[] = [];
   for (const line of lines) {
     line.items.sort((a, b) => a.x - b.x);
     // Elimina duplicados de "faux bold" (PDFs de Chase imprimen encabezados dos veces en la misma x).
@@ -53,7 +57,16 @@ export function reconstructLinesFromTextItems(items: PositionedItem[]): string {
       }
       dedupedItems.push(item);
     }
+    line.items = dedupedItems;
+  }
 
+  return lines;
+}
+
+export function visualLinesToText(lines: VisualLine[]): string {
+  const outputLines: string[] = [];
+  for (const line of lines) {
+    const dedupedItems = line.items;
     let lineText = '';
     let prevRight = 0;
 
@@ -88,9 +101,15 @@ export function reconstructLinesFromTextItems(items: PositionedItem[]): string {
   return outputLines.join('\n');
 }
 
+export function reconstructLinesFromTextItems(items: PositionedItem[]): string {
+  return visualLinesToText(groupItemsIntoVisualLines(items));
+}
+
 let pdfjsWorkerConfigured = false;
 
-export async function extractTextFromPdfBuffer(data: ArrayBuffer | Uint8Array): Promise<string> {
+export async function extractDocumentFromPdfBuffer(
+  data: ArrayBuffer | Uint8Array,
+): Promise<ExtractedPdfDocument> {
   const pdfjsLib = await import('pdfjs-dist');
 
   if (!pdfjsWorkerConfigured && typeof window !== 'undefined') {
@@ -108,6 +127,7 @@ export async function extractTextFromPdfBuffer(data: ArrayBuffer | Uint8Array): 
 
   const pdfDoc = await loadingTask.promise;
   const pageTexts: string[] = [];
+  const pages: VisualLine[][] = [];
 
   for (let pageNum = 1; pageNum <= pdfDoc.numPages; pageNum += 1) {
     const page = await pdfDoc.getPage(pageNum);
@@ -125,9 +145,19 @@ export async function extractTextFromPdfBuffer(data: ArrayBuffer | Uint8Array): 
       }
     }
 
-    pageTexts.push(reconstructLinesFromTextItems(positioned));
+    const visualLines = groupItemsIntoVisualLines(positioned);
+    pages.push(visualLines);
+    pageTexts.push(visualLinesToText(visualLines));
   }
 
   await pdfDoc.destroy();
-  return pageTexts.join('\n');
+  return {
+    text: pageTexts.join('\n'),
+    pages,
+  };
+}
+
+export async function extractTextFromPdfBuffer(data: ArrayBuffer | Uint8Array): Promise<string> {
+  const doc = await extractDocumentFromPdfBuffer(data);
+  return doc.text;
 }

@@ -21,6 +21,7 @@
   --msi-soft: #fef3c7;
   --chase: #2563eb;
   --bbva: #0f766e;
+  --bbva-debit: #7c3aed;
   --svg-grid: #e2e8f0;
   --svg-highlight-fill: #eff6ff;
   --svg-highlight-stroke: #93c5fd;
@@ -53,6 +54,7 @@
   --msi-soft: rgba(245, 158, 11, 0.18);
   --chase: #60a5fa;
   --bbva: #2dd4bf;
+  --bbva-debit: #a78bfa;
   --svg-grid: #263245;
   --svg-highlight-fill: rgba(59, 130, 246, 0.14);
   --svg-highlight-stroke: #60a5fa;
@@ -440,6 +442,16 @@ code {
   color: #0f766e;
 }
 
+.pill--bbva-debit {
+  background: #ede9fe;
+  color: #6d28d9;
+}
+
+.pill--debit-out {
+  background: #ffedd5;
+  color: #c2410c;
+}
+
 .pill--fx {
   background: #f3e8ff;
   color: #6b21a8;
@@ -608,6 +620,35 @@ code {
   background: var(--bbva);
 }
 
+.dot--bbva-debit {
+  background: var(--bbva-debit);
+}
+
+.accounts-strip--debit {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: 0.75rem 1.25rem;
+}
+
+.accounts-strip__debit-metrics {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem 1.25rem;
+  font-size: 0.86rem;
+  color: var(--text-muted);
+}
+
+.accounts-strip__debit-metrics strong {
+  color: var(--text);
+}
+
+.accounts-strip__debit-metrics strong.text-positive {
+  color: var(--positive);
+}
+
 /* Dashboard two-column grid */
 .dashboard-grid {
   display: grid;
@@ -678,6 +719,10 @@ code {
   background: #10b981;
 }
 
+.swatch--net-neg {
+  background: #14b8a6;
+}
+
 .chart-scroll {
   overflow-x: auto;
   padding-bottom: 0.25rem;
@@ -693,6 +738,17 @@ code {
 .trend-svg__grid {
   stroke: var(--svg-grid);
   stroke-dasharray: 3 3;
+}
+
+.trend-svg__zero-axis {
+  stroke: var(--border-strong);
+  stroke-width: 1.4;
+}
+
+.trend-svg__zero-label {
+  font-size: 10px;
+  font-weight: 600;
+  fill: var(--text-muted);
 }
 
 .trend-svg__group {
@@ -717,10 +773,18 @@ code {
   fill: #10b981;
 }
 
+.trend-svg__bar-net--negative {
+  fill: #14b8a6;
+}
+
 .trend-svg__value {
   font-size: 10px;
   font-weight: 600;
   fill: var(--svg-value);
+}
+
+.trend-svg__value--negative {
+  fill: var(--positive);
 }
 
 .trend-svg__label {
@@ -793,7 +857,7 @@ code {
   min-height: 0;
 }
 
-.pie-chart-box {
+.pie-charts-grid {
   display: flex;
   justify-content: center;
   align-items: center;
@@ -801,10 +865,35 @@ code {
   flex-shrink: 0;
 }
 
+.pie-charts-grid--dual {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.75rem;
+  align-items: start;
+}
+
+.pie-chart-card {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.35rem;
+}
+
+.pie-chart-card__title {
+  display: flex;
+  justify-content: center;
+}
+
 .pie-svg {
   width: 210px;
   height: 210px;
   display: block;
+}
+
+.pie-svg--compact {
+  width: 100%;
+  max-width: 178px;
+  height: auto;
 }
 
 .pie-slice {
@@ -830,6 +919,10 @@ code {
   fill: var(--text);
 }
 
+.pie-center-value--positive {
+  fill: var(--positive);
+}
+
 .pie-center-sub {
   font-size: 10px;
   font-weight: 500;
@@ -852,6 +945,30 @@ code {
   flex-direction: column;
   gap: 0.4rem;
   overflow-y: auto;
+}
+
+.pie-legend__section-label {
+  font-size: 0.72rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--text-muted);
+  padding: 0.25rem 0.2rem 0.05rem;
+}
+
+.pie-legend__section-label--positive {
+  color: var(--positive);
+}
+
+.pie-legend__section-label--first {
+  margin-top: 0;
+  padding-top: 0.15rem;
+}
+
+.pie-legend__section-label--divider {
+  margin-top: 0.35rem;
+  padding-top: 0.45rem;
+  border-top: 1px dashed var(--border);
 }
 
 .pie-legend__row {
@@ -911,6 +1028,20 @@ code {
 }
 
 /* Subcategory vs Time multi-line chart */
+.subtrend-stack {
+  display: flex;
+  flex-direction: column;
+  gap: 1.15rem;
+  min-width: 0;
+}
+
+.subtrend-title-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+}
+
 .subtrend-actions {
   display: inline-flex;
   flex-wrap: wrap;
@@ -1213,6 +1344,16 @@ code {
 [data-theme='dark'] .pill--bbva {
   background: rgba(20, 184, 166, 0.22);
   color: #5eead4;
+}
+
+[data-theme='dark'] .pill--bbva-debit {
+  background: rgba(139, 92, 246, 0.24);
+  color: #c4b5fd;
+}
+
+[data-theme='dark'] .pill--debit-out {
+  background: rgba(249, 115, 22, 0.22);
+  color: #fdba74;
 }
 
 [data-theme='dark'] .pill--fx,

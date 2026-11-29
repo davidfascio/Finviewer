@@ -19,11 +19,11 @@ interface SubcategorySeries {
   label: string;
   categoryLabel: string;
   color: string;
-  totalNet: number;
+  totalAmount: number;
   monthlyValues: Record<string, number>;
 }
 
-const LINE_PALETTE = [
+const EXPENSE_LINE_PALETTE = [
   '#2563eb',
   '#0f766e',
   '#d97706',
@@ -42,6 +42,19 @@ const LINE_PALETTE = [
   '#64748b',
 ];
 
+const INCOME_LINE_PALETTE = [
+  '#059669',
+  '#0d9488',
+  '#16a34a',
+  '#0284c7',
+  '#10b981',
+  '#0891b2',
+  '#22c55e',
+  '#65a30d',
+  '#14b8a6',
+  '#047857',
+];
+
 function formatCompactTick(value: number, currency: CurrencyCode): string {
   const abs = Math.abs(value);
   const symbol = currency === 'MXN' ? '$' : 'US$';
@@ -54,70 +67,37 @@ function formatCompactTick(value: number, currency: CurrencyCode): string {
   return `${symbol}${Math.round(value)}`;
 }
 
-export function SubcategoryTrendChart({
-  transactions,
+interface SubcategoryLinePanelProps {
+  title: string;
+  subtitle: string;
+  badgeText?: string;
+  badgeTone?: 'positive' | 'neutral';
+  ariaLabel: string;
+  months: string[];
+  series: SubcategorySeries[];
+  currency: CurrencyCode;
+  svgHeight: number;
+  isIncome?: boolean;
+  selectedCategoryId: string | null;
+  selectedSubcategoryId: string | null;
+  onSelectSubcategory: (categoryId: string | null, subcategoryId: string | null) => void;
+}
+
+function SubcategoryLinePanel({
+  title,
+  subtitle,
+  badgeText,
+  badgeTone = 'neutral',
+  ariaLabel,
+  months,
+  series,
   currency,
-  rangeLabel,
+  svgHeight,
+  isIncome = false,
   selectedCategoryId,
   selectedSubcategoryId,
   onSelectSubcategory,
-}: SubcategoryTrendChartProps) {
-  const { months, series } = useMemo(() => {
-    const monthSet = new Set<string>();
-    const map = new Map<
-      string,
-      {
-        categoryId: string;
-        subcategoryId: string;
-        monthlyValues: Record<string, number>;
-        totalNet: number;
-      }
-    >();
-
-    for (const tx of transactions) {
-      if (tx.isExcludedFromSpend) {
-        continue;
-      }
-      monthSet.add(tx.calendarMonth);
-      const key = `${tx.categoryId}::${tx.subcategoryId}`;
-      const amount = pickCurrencyValue(tx.amountMxn, tx.amountUsd, currency);
-      let entry = map.get(key);
-      if (!entry) {
-        entry = {
-          categoryId: tx.categoryId,
-          subcategoryId: tx.subcategoryId,
-          monthlyValues: {},
-          totalNet: 0,
-        };
-        map.set(key, entry);
-      }
-      entry.monthlyValues[tx.calendarMonth] =
-        (entry.monthlyValues[tx.calendarMonth] ?? 0) + amount;
-      entry.totalNet += amount;
-    }
-
-    const sortedMonths = Array.from(monthSet).sort();
-    const sortedSeries: SubcategorySeries[] = Array.from(map.entries())
-      .map(([key, item]) => ({
-        key,
-        categoryId: item.categoryId,
-        subcategoryId: item.subcategoryId,
-        label: getSubcategoryLabel(item.categoryId, item.subcategoryId),
-        categoryLabel: getCategoryLabel(item.categoryId),
-        color: '#2563eb',
-        totalNet: item.totalNet,
-        monthlyValues: item.monthlyValues,
-      }))
-      .filter((item) => item.totalNet > 0 || Object.values(item.monthlyValues).some((v) => v > 0))
-      .sort((a, b) => b.totalNet - a.totalNet)
-      .map((item, idx) => ({
-        ...item,
-        color: LINE_PALETTE[idx % LINE_PALETTE.length],
-      }));
-
-    return { months: sortedMonths, series: sortedSeries };
-  }, [transactions, currency]);
-
+}: SubcategoryLinePanelProps) {
   const defaultTopKeys = useMemo(
     () => series.slice(0, 5).map((item) => item.key),
     [series],
@@ -159,21 +139,19 @@ export function SubcategoryTrendChart({
       <section className="card panel">
         <div className="panel__header">
           <div>
-            <h2>Gasto por subcategoría vs. Tiempo</h2>
-            <p className="panel__subtitle">Sin movimientos de gasto para el rango actual.</p>
+            <h2>{title}</h2>
+            <p className="panel__subtitle">Sin movimientos para el rango actual.</p>
           </div>
         </div>
       </section>
     );
   }
 
-  // Dimensiones del gráfico SVG responsivo
   const svgWidth = Math.max(680, months.length * 76 + 96);
-  const svgHeight = 270;
   const leftPad = 64;
   const rightPad = 24;
-  const topPad = 20;
-  const bottomPad = 36;
+  const topPad = 18;
+  const bottomPad = 34;
   const plotWidth = svgWidth - leftPad - rightPad;
   const plotHeight = svgHeight - topPad - bottomPad;
 
@@ -194,9 +172,10 @@ export function SubcategoryTrendChart({
     return topPad + plotHeight - (clamped / maxY) * plotHeight;
   };
 
-  const activeMonth = hoveredMonth && months.includes(hoveredMonth)
-    ? hoveredMonth
-    : months[months.length - 1];
+  const activeMonth =
+    hoveredMonth && months.includes(hoveredMonth)
+      ? hoveredMonth
+      : months[months.length - 1];
 
   const activeMonthRows = visibleSeries
     .map((s) => ({
@@ -214,11 +193,13 @@ export function SubcategoryTrendChart({
     <section className="card panel">
       <div className="panel__header">
         <div>
-          <h2>Gasto por subcategoría vs. Tiempo</h2>
-          <p className="panel__subtitle">
-            Evolución mensual por subcategoría ({rangeLabel}). Selecciona o combina las
-            subcategorías que quieras comparar.
-          </p>
+          <div className="subtrend-title-row">
+            <h2>{title}</h2>
+            {badgeText && (
+              <span className={`pill pill--${badgeTone}`}>{badgeText}</span>
+            )}
+          </div>
+          <p className="panel__subtitle">{subtitle}</p>
         </div>
 
         <div className="subtrend-actions">
@@ -246,7 +227,7 @@ export function SubcategoryTrendChart({
         </div>
       </div>
 
-      <div className="subtrend-chips" role="group" aria-label="Seleccionar subcategorías en la gráfica">
+      <div className="subtrend-chips" role="group" aria-label={`Seleccionar subcategorías en ${title}`}>
         {series.map((item) => {
           const isVisible = visibleKeys.includes(item.key);
           const isPinned = selectedPairKey === item.key;
@@ -265,7 +246,7 @@ export function SubcategoryTrendChart({
                   isPinned ? null : item.subcategoryId,
                 )
               }
-              title={`${item.label} (${item.categoryLabel}) · Total: ${formatMoney(item.totalNet, currency)}. Clic para mostrar/ocultar; doble clic para filtrar la tabla.`}
+              title={`${item.label} (${item.categoryLabel}) · Total: ${formatMoney(item.totalAmount, currency)}. Clic para mostrar/ocultar; doble clic para filtrar la tabla.`}
             >
               <span
                 className="dot"
@@ -275,7 +256,7 @@ export function SubcategoryTrendChart({
               />
               <span>{item.label}</span>
               <span className="subtrend-chip__total tabular-nums">
-                {formatCompactTick(item.totalNet, currency)}
+                {formatCompactTick(item.totalAmount, currency)}
               </span>
             </button>
           );
@@ -293,10 +274,9 @@ export function SubcategoryTrendChart({
               className="subtrend-svg"
               viewBox={`0 0 ${svgWidth} ${svgHeight}`}
               role="img"
-              aria-label="Gráfica de líneas de gasto por subcategoría a través del tiempo"
+              aria-label={ariaLabel}
               onMouseLeave={() => setHoveredMonth(null)}
             >
-              {/* Líneas horizontales y etiquetas del eje Y */}
               {[0, 0.25, 0.5, 0.75, 1].map((ratio) => {
                 const y = topPad + plotHeight * (1 - ratio);
                 const tickValue = maxY * ratio;
@@ -321,7 +301,6 @@ export function SubcategoryTrendChart({
                 );
               })}
 
-              {/* Guía vertical del mes activo al pasar el cursor */}
               {months.map((month, idx) => {
                 const x = getX(idx);
                 const colWidth =
@@ -363,7 +342,6 @@ export function SubcategoryTrendChart({
                 );
               })}
 
-              {/* Polilíneas y puntos por subcategoría */}
               {visibleSeries.map((s) => {
                 const points = months.map((m, idx) => ({
                   month: m,
@@ -376,7 +354,10 @@ export function SubcategoryTrendChart({
                   .map((pt) => `${pt.x.toFixed(1)},${pt.y.toFixed(1)}`)
                   .join(' ');
 
-                const isDimmed = selectedPairKey !== null && selectedPairKey !== s.key;
+                const isDimmed =
+                  selectedPairKey !== null &&
+                  visibleSeries.some((vs) => vs.key === selectedPairKey) &&
+                  selectedPairKey !== s.key;
 
                 return (
                   <g
@@ -412,7 +393,7 @@ export function SubcategoryTrendChart({
                           }
                         >
                           <title>
-                            {`${s.label} (${formatMonthLabel(pt.month, true)}): ${formatMoney(pt.value, currency)}`}
+                            {`${s.label} (${formatMonthLabel(pt.month, true)}): ${isIncome ? '+' : ''}${formatMoney(pt.value, currency)}`}
                           </title>
                         </circle>
                       );
@@ -423,7 +404,6 @@ export function SubcategoryTrendChart({
             </svg>
           </div>
 
-          {/* Barra de lectura exacta del mes enfocado */}
           <div className="subtrend-readout tabular-nums">
             <span className="subtrend-readout__month">
               {formatMonthLabel(activeMonth, true)}
@@ -433,7 +413,9 @@ export function SubcategoryTrendChart({
                 <span key={s.key} className="subtrend-readout__item">
                   <span className="dot" style={{ backgroundColor: s.color }} />
                   <span className="muted">{s.label}:</span>
-                  <strong>{formatMoney(value, currency)}</strong>
+                  <strong className={isIncome ? 'text-positive' : undefined}>
+                    {formatMoney(value, currency)}
+                  </strong>
                 </span>
               ))}
             </div>
@@ -441,5 +423,176 @@ export function SubcategoryTrendChart({
         </>
       )}
     </section>
+  );
+}
+
+export function SubcategoryTrendChart({
+  transactions,
+  currency,
+  rangeLabel,
+  selectedCategoryId,
+  selectedSubcategoryId,
+  onSelectSubcategory,
+}: SubcategoryTrendChartProps) {
+  const { months, incomeSeries, expenseSeries } = useMemo(() => {
+    const monthSet = new Set<string>();
+    const incomeMap = new Map<
+      string,
+      {
+        categoryId: string;
+        subcategoryId: string;
+        monthlyValues: Record<string, number>;
+        totalAmount: number;
+      }
+    >();
+    const expenseMap = new Map<
+      string,
+      {
+        categoryId: string;
+        subcategoryId: string;
+        monthlyValues: Record<string, number>;
+        totalAmount: number;
+      }
+    >();
+
+    for (const tx of transactions) {
+      if (tx.isExcludedFromSpend) {
+        continue;
+      }
+      monthSet.add(tx.calendarMonth);
+      const key = `${tx.categoryId}::${tx.subcategoryId}`;
+      const amount = pickCurrencyValue(tx.amountMxn, tx.amountUsd, currency);
+
+      if (tx.amountNative < 0) {
+        const mag = Math.abs(amount);
+        let entry = incomeMap.get(key);
+        if (!entry) {
+          entry = {
+            categoryId: tx.categoryId,
+            subcategoryId: tx.subcategoryId,
+            monthlyValues: {},
+            totalAmount: 0,
+          };
+          incomeMap.set(key, entry);
+        }
+        entry.monthlyValues[tx.calendarMonth] =
+          (entry.monthlyValues[tx.calendarMonth] ?? 0) + mag;
+        entry.totalAmount += mag;
+      } else if (tx.amountNative > 0) {
+        let entry = expenseMap.get(key);
+        if (!entry) {
+          entry = {
+            categoryId: tx.categoryId,
+            subcategoryId: tx.subcategoryId,
+            monthlyValues: {},
+            totalAmount: 0,
+          };
+          expenseMap.set(key, entry);
+        }
+        entry.monthlyValues[tx.calendarMonth] =
+          (entry.monthlyValues[tx.calendarMonth] ?? 0) + amount;
+        entry.totalAmount += amount;
+      }
+    }
+
+    const sortedMonths = Array.from(monthSet).sort();
+
+    const sortedIncome: SubcategorySeries[] = Array.from(incomeMap.entries())
+      .map(([key, item]) => ({
+        key,
+        categoryId: item.categoryId,
+        subcategoryId: item.subcategoryId,
+        label: getSubcategoryLabel(item.categoryId, item.subcategoryId),
+        categoryLabel: getCategoryLabel(item.categoryId),
+        color: '#059669',
+        totalAmount: item.totalAmount,
+        monthlyValues: item.monthlyValues,
+      }))
+      .filter((item) => item.totalAmount > 0)
+      .sort((a, b) => b.totalAmount - a.totalAmount)
+      .map((item, idx) => ({
+        ...item,
+        color: INCOME_LINE_PALETTE[idx % INCOME_LINE_PALETTE.length],
+      }));
+
+    const sortedExpenses: SubcategorySeries[] = Array.from(expenseMap.entries())
+      .map(([key, item]) => ({
+        key,
+        categoryId: item.categoryId,
+        subcategoryId: item.subcategoryId,
+        label: getSubcategoryLabel(item.categoryId, item.subcategoryId),
+        categoryLabel: getCategoryLabel(item.categoryId),
+        color: '#2563eb',
+        totalAmount: item.totalAmount,
+        monthlyValues: item.monthlyValues,
+      }))
+      .filter((item) => item.totalAmount > 0)
+      .sort((a, b) => b.totalAmount - a.totalAmount)
+      .map((item, idx) => ({
+        ...item,
+        color: EXPENSE_LINE_PALETTE[idx % EXPENSE_LINE_PALETTE.length],
+      }));
+
+    return {
+      months: sortedMonths,
+      incomeSeries: sortedIncome,
+      expenseSeries: sortedExpenses,
+    };
+  }, [transactions, currency]);
+
+  const hasIncome = incomeSeries.length > 0;
+  const hasExpenses = expenseSeries.length > 0;
+  const svgHeight = hasIncome && hasExpenses ? 225 : 270;
+
+  if (!hasIncome && !hasExpenses) {
+    return (
+      <section className="card panel">
+        <div className="panel__header">
+          <div>
+            <h2>Evolución por subcategoría vs. Tiempo</h2>
+            <p className="panel__subtitle">Sin movimientos para el rango actual.</p>
+          </div>
+        </div>
+      </section>
+    );
+  }
+
+  return (
+    <div className="subtrend-stack">
+      {hasIncome && (
+        <SubcategoryLinePanel
+          title="Ingresos y abonos vs. Tiempo"
+          subtitle={`Evolución mensual de ingresos, depósitos y reembolsos por subcategoría (${rangeLabel}).`}
+          badgeText="Ingresos / Abonos"
+          badgeTone="positive"
+          ariaLabel="Gráfica de líneas de ingresos y abonos por subcategoría a través del tiempo"
+          months={months}
+          series={incomeSeries}
+          currency={currency}
+          svgHeight={svgHeight}
+          isIncome
+          selectedCategoryId={selectedCategoryId}
+          selectedSubcategoryId={selectedSubcategoryId}
+          onSelectSubcategory={onSelectSubcategory}
+        />
+      )}
+
+      {hasExpenses && (
+        <SubcategoryLinePanel
+          title="Gasto por subcategoría vs. Tiempo"
+          subtitle={`Evolución mensual de cargos y gastos por subcategoría (${rangeLabel}). Selecciona o combina rubros para comparar.`}
+          badgeText={hasIncome ? 'Cargos / Gastos' : undefined}
+          badgeTone="neutral"
+          ariaLabel="Gráfica de líneas de gasto por subcategoría a través del tiempo"
+          months={months}
+          series={expenseSeries}
+          currency={currency}
+          svgHeight={svgHeight}
+          selectedCategoryId={selectedCategoryId}
+          selectedSubcategoryId={selectedSubcategoryId}
+          onSelectSubcategory={onSelectSubcategory}
+        />
+      )}
+    </div>
   );
 }

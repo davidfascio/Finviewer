@@ -8,11 +8,12 @@ import type { ConsolidatedFinanceDataset } from '../types/finanzas';
 import { isValidConsolidatedDataset } from '../utils/format';
 import { consolidateRawTransactions } from './normalize';
 import { parseBbvaText } from './parseBbva';
+import { parseBbvaDebitDocument } from './parseBbvaDebit';
 import { parseChaseText } from './parseChase';
-import { extractTextFromPdfBuffer } from './pdfTextExtractor';
+import { extractDocumentFromPdfBuffer } from './pdfTextExtractor';
 import type { RawTransaction } from './types';
 
-export type DetectedBank = 'amazon_chase' | 'bbva_oro' | 'unknown';
+export type DetectedBank = 'amazon_chase' | 'bbva_oro' | 'bbva_debito' | 'unknown';
 
 export function detectStatementBank(text: string, fileName?: string): DetectedBank {
   const upper = text.toUpperCase();
@@ -21,20 +22,32 @@ export function detectStatementBank(text: string, fileName?: string): DetectedBa
     upper.includes('OPENING/CLOSING DATE') ||
     upper.includes('CHASE.COM') ||
     upper.includes('JPMORGAN CHASE');
-  const hasBbvaMarkers =
-    upper.includes('BBVA') ||
+  const hasBbvaCreditMarkers =
     upper.includes('CARGOS,COMPRAS Y ABONOS REGULARES') ||
     upper.includes('CARGOS, COMPRAS Y ABONOS REGULARES') ||
     upper.includes('COMPRAS Y CARGOS DIFERIDOS A MESES SIN INTERESES') ||
     upper.includes('PAGO PARA NO GENERAR INTERESES');
+  const hasBbvaDebitMarkers =
+    upper.includes('LIBRETON') ||
+    upper.includes('DETALLE DE MOVIMIENTOS REALIZADOS') ||
+    upper.includes('TOTAL IMPORTE CARGOS') ||
+    upper.includes('TOTAL IMPORTE ABONOS') ||
+    (upper.includes('BBVA') && upper.includes('RETIROS / CARGOS'));
+  const hasGenericBbva = upper.includes('BBVA');
 
-  if (hasBbvaMarkers && !hasChaseMarkers) {
+  if (hasBbvaDebitMarkers && !hasBbvaCreditMarkers && !hasChaseMarkers) {
+    return 'bbva_debito';
+  }
+  if ((hasBbvaCreditMarkers || hasGenericBbva) && !hasChaseMarkers) {
     return 'bbva_oro';
   }
-  if (hasChaseMarkers && !hasBbvaMarkers) {
+  if (hasChaseMarkers && !hasGenericBbva && !hasBbvaCreditMarkers && !hasBbvaDebitMarkers) {
     return 'amazon_chase';
   }
-  if (hasBbvaMarkers) {
+  if (hasBbvaDebitMarkers && !hasBbvaCreditMarkers) {
+    return 'bbva_debito';
+  }
+  if (hasBbvaCreditMarkers || hasGenericBbva) {
     return 'bbva_oro';
   }
   if (hasChaseMarkers) {
@@ -42,6 +55,9 @@ export function detectStatementBank(text: string, fileName?: string): DetectedBa
   }
 
   const lowerName = (fileName ?? '').toLowerCase();
+  if (lowerName.includes('debit') || lowerName.includes('debito') || lowerName.includes('nomina')) {
+    return 'bbva_debito';
+  }
   if (lowerName.includes('bbva')) {
     return 'bbva_oro';
   }
@@ -187,22 +203,27 @@ export async function parseAndMergeUploadedFiles(
 
     if (lower.endsWith('.pdf')) {
       const buffer = await file.arrayBuffer();
-      const text = await extractTextFromPdfBuffer(buffer);
-      const bank = detectStatementBank(text, file.name);
+      const doc = await extractDocumentFromPdfBuffer(buffer);
+      const bank = detectStatementBank(doc.text, file.name);
 
       if (bank === 'amazon_chase') {
-        const res = parseChaseText(text, file.name);
+        const res = parseChaseText(doc.text, file.name);
         incomingRaw.push(...res.transactions);
         warnings.push(...res.warnings);
         addedFileNames.push(file.name);
       } else if (bank === 'bbva_oro') {
-        const res = parseBbvaText(text, file.name);
+        const res = parseBbvaText(doc.text, file.name);
+        incomingRaw.push(...res.transactions);
+        warnings.push(...res.warnings);
+        addedFileNames.push(file.name);
+      } else if (bank === 'bbva_debito') {
+        const res = parseBbvaDebitDocument(doc, file.name);
         incomingRaw.push(...res.transactions);
         warnings.push(...res.warnings);
         addedFileNames.push(file.name);
       } else {
         warnings.push(
-          `No se reconoció el banco en "${file.name}" (se omitió; solo se soportan estados de cuenta de Amazon Chase y BBVA Oro).`,
+          `No se reconoció el banco en "${file.name}" (se omitió; se soportan estados de cuenta de Amazon Chase, BBVA Oro y BBVA Débito).`,
         );
       }
       continue;

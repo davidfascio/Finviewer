@@ -18,7 +18,7 @@ from __future__ import annotations
 
 import argparse
 from collections import defaultdict
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from datetime import datetime, timezone
 import hashlib
 import json
@@ -33,10 +33,19 @@ REPO_ROOT = Path(__file__).resolve().parent.parent
 DEFAULT_CATEGORIES_PATH = REPO_ROOT / "config" / "categories.json"
 DEFAULT_FX_CONFIG_PATH = REPO_ROOT / "config" / "fx_config.json"
 
-AccountId = Literal["amazon_chase", "bbva_oro"]
+AccountId = Literal["amazon_chase", "bbva_oro", "bbva_debito"]
 CurrencyCode = Literal["USD", "MXN"]
 TransactionType = Literal[
-    "charge", "refund", "credit", "bonus", "fee", "interest", "payment"
+    "charge",
+    "refund",
+    "credit",
+    "bonus",
+    "fee",
+    "interest",
+    "payment",
+    "deposit",
+    "withdrawal",
+    "interbank_charge",
 ]
 PurchaseChannel = Literal["online", "physical", "subscription", "other"]
 FxRateSource = Literal["statement_exchg_rate", "reference_config", "identity"]
@@ -312,12 +321,29 @@ def categorize_transaction(
     description_raw: str,
     account_id: AccountId,
     categories_config: dict[str, Any],
+    amount_native: float | None = None,
 ) -> tuple[str, str, str, PurchaseChannel, TransactionType | None]:
     """Clasifica una transacción usando reglas prioritarias y luego keywords.
 
     Retorna `(merchant_normalized, category_id, subcategory_id, channel, tx_type_override)`.
     """
     desc_upper = _normalize_text(description_raw)
+
+    # En cuentas de débito, un abono `PAGO CUENTA DE TERCERO` (monto < 0) es ingreso/depósito,
+    # mientras que el cargo con el mismo título (monto > 0) es una transferencia enviada.
+    if (
+        account_id == "bbva_debito"
+        and amount_native is not None
+        and amount_native < 0
+        and "PAGO CUENTA DE TERCERO" in desc_upper
+    ):
+        return (
+            _clean_merchant_display(description_raw),
+            "ingresos_y_depositos",
+            "depositos_y_abonos",
+            "other",
+            "deposit",
+        )
 
     # 1. Reglas explícitas por comercio ordenadas por prioridad (ej. Costco en línea vs sucursal).
     merchant_rules = sorted(
@@ -392,12 +418,16 @@ def classify_transaction_type(
             return "bonus", False
         if _matches_any_pattern(desc_upper, type_rules.get("refundPatterns", [])):
             return "refund", False
+        if raw.account_id == "bbva_debito":
+            return "deposit", False
         return "credit", False
 
     if _matches_any_pattern(desc_upper, type_rules.get("interestPatterns", [])):
         return "interest", False
     if _matches_any_pattern(desc_upper, type_rules.get("feePatterns", [])):
         return "fee", False
+    if raw.account_id == "bbva_debito":
+        return "withdrawal", False
     return "charge", False
 
 
@@ -565,6 +595,7 @@ def normalize_transaction(
         raw.description_raw,
         raw.account_id,
         categories_config,
+        amount_native=raw.amount_native,
     )
     transaction_type, is_excluded_from_spend = classify_transaction_type(
         raw,
@@ -606,6 +637,79 @@ def normalize_transaction(
     )
 
 
+def reconcile_debit_card_payments(
+    transactions: list[NormalizedTransaction],
+    max_day_diff: int = 7,
+) -> list[NormalizedTransaction]:
+    """Concilia pagos a TDC hechos desde débito contra movimientos de tarjetas de crédito.
+
+    Si un pago a tarjeta desde `bbva_debito` (`transaction_type == "payment"`, `amount_native > 0`)
+    tiene un movimiento correspondiente en otra tarjeta de crédito por la misma cantidad
+    (dentro de `max_day_diff` días), permanece como `payment` excluido de gasto para evitar
+    doble conteo. Si NO tiene relación con ningún movimiento de crédito cargado, se reclasifica
+    como `interbank_charge` ("Cargo interbancario") y se acumula en el total de cargos.
+    """
+    credit_candidates: list[tuple[int, NormalizedTransaction, datetime]] = []
+    for idx, tx in enumerate(transactions):
+        if tx.account_id != "bbva_debito" and tx.amount_native < 0:
+            credit_candidates.append(
+                (idx, tx, datetime.strptime(tx.transaction_date, "%Y-%m-%d"))
+            )
+
+    matched_credit_indices: set[int] = set()
+    reconciled: list[NormalizedTransaction] = []
+
+    for tx in transactions:
+        if (
+            tx.account_id == "bbva_debito"
+            and tx.transaction_type == "payment"
+            and tx.amount_native > 0
+        ):
+            deb_dt = datetime.strptime(tx.transaction_date, "%Y-%m-%d")
+            deb_amt = round(abs(tx.amount_mxn), 2)
+
+            best_match: tuple[int, int, int] | None = None  # (priority, day_diff, cred_idx)
+            for cred_idx, cred_tx, cred_dt in credit_candidates:
+                if cred_idx in matched_credit_indices:
+                    continue
+                day_diff = abs((deb_dt - cred_dt).days)
+                if day_diff > max_day_diff:
+                    continue
+                cred_amt_mxn = round(abs(cred_tx.amount_mxn), 2)
+                cred_amt_nat = (
+                    round(abs(cred_tx.amount_native), 2)
+                    if cred_tx.currency == "MXN"
+                    else None
+                )
+                same_amount = abs(deb_amt - cred_amt_mxn) <= 0.01 or (
+                    cred_amt_nat is not None and abs(deb_amt - cred_amt_nat) <= 0.01
+                )
+                if not same_amount:
+                    continue
+                priority = 0 if cred_tx.transaction_type == "payment" else 1
+                candidate_key = (priority, day_diff, cred_idx)
+                if best_match is None or candidate_key < best_match:
+                    best_match = candidate_key
+
+            if best_match is not None:
+                matched_credit_indices.add(best_match[2])
+                reconciled.append(tx)
+            else:
+                reconciled.append(
+                    replace(
+                        tx,
+                        transaction_type="interbank_charge",
+                        is_excluded_from_spend=False,
+                        category_id="efectivo_y_transferencias",
+                        subcategory_id="cargos_interbancarios",
+                    )
+                )
+        else:
+            reconciled.append(tx)
+
+    return reconciled
+
+
 def deduplicate_transactions(
     transactions: Iterable[NormalizedTransaction],
 ) -> list[NormalizedTransaction]:
@@ -635,6 +739,7 @@ def build_monthly_summaries(
         by_account: dict[str, _GrossNetAccumulator] = {
             "amazon_chase": _GrossNetAccumulator(),
             "bbva_oro": _GrossNetAccumulator(),
+            "bbva_debito": _GrossNetAccumulator(),
         }
         by_category: dict[str, _GrossNetAccumulator] = defaultdict(_GrossNetAccumulator)
         by_subcategory: dict[tuple[str, str], _GrossNetAccumulator] = defaultdict(
@@ -808,7 +913,7 @@ def consolidate_dataset(
         normalize_transaction(raw, categories_config, reference_fx_rate)
         for raw in raw_transactions
     ]
-    deduped = deduplicate_transactions(normalized)
+    deduped = reconcile_debit_card_payments(deduplicate_transactions(normalized))
 
     return {
         "schemaVersion": SCHEMA_VERSION,

@@ -17,6 +17,13 @@
       "institution": "BBVA",
       "maskedNumber": "XXXXXX2608",
       "nativeCurrency": "MXN"
+    },
+    "bbva_debito": {
+      "id": "bbva_debito",
+      "name": "Cuenta Débito BBVA",
+      "institution": "BBVA",
+      "maskedNumber": "XXXXXX6802",
+      "nativeCurrency": "MXN"
     }
   },
   "categories": [
@@ -474,6 +481,7 @@
           "keywords": [
             "ANUALIDAD",
             "COMISION",
+            "IVA ADMIN RENTA",
             "ADM.TAR.TIT",
             "ADMINISTRACION TARJ",
             "INTERESES",
@@ -487,6 +495,7 @@
           "label": "Pagos a Tarjeta (Excluidos de Gasto)",
           "keywords": [
             "PAGO TARJETA",
+            "PAGO INTERBANCARIO TDC",
             "PAGO TDC",
             "BMOVIL.PAGO TDC",
             "SU PAGO GRACIAS",
@@ -494,6 +503,81 @@
             "PAYMENT THANK YOU",
             "AUTOMATIC PAYMENT"
           ]
+        }
+      ]
+    },
+    {
+      "id": "ingresos_y_depositos",
+      "label": "Ingresos y Depósitos (Débito)",
+      "color": "#059669",
+      "subcategories": [
+        {
+          "id": "nomina",
+          "label": "Nómina",
+          "keywords": [
+            "PAGO DE NOMINA"
+          ]
+        },
+        {
+          "id": "spei_recibido",
+          "label": "SPEI Recibido",
+          "keywords": [
+            "SPEI RECIBIDO"
+          ]
+        },
+        {
+          "id": "depositos_y_abonos",
+          "label": "Otros Depósitos y Abonos",
+          "keywords": [
+            "ENVIO DE DINERO A MEXICO",
+            "ABONO ELECTRONICO",
+            "DEPOSITO EN EFECTIVO"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "efectivo_y_transferencias",
+      "label": "Efectivo, Transferencias y Créditos (Débito)",
+      "color": "#7C3AED",
+      "subcategories": [
+        {
+          "id": "retiros_efectivo",
+          "label": "Retiros en Cajero / Efectivo",
+          "keywords": [
+            "RETIRO CAJERO AUTOMATICO",
+            "RET CAJ OTRO BCO",
+            "RETIRO SIN TARJETA"
+          ]
+        },
+        {
+          "id": "spei_inversiones_nafin",
+          "label": "Inversiones / NAFIN (SPEI)",
+          "keywords": [
+            "SPEI ENVIADO NAFIN"
+          ]
+        },
+        {
+          "id": "transferencias_enviadas",
+          "label": "Transferencias SPEI y Terceros",
+          "keywords": [
+            "SPEI ENVIADO",
+            "TRASPASO ENTRE CUENTAS",
+            "PAGO CUENTA DE TERCERO"
+          ]
+        },
+        {
+          "id": "creditos_y_prestamos",
+          "label": "Pagos de Créditos / Préstamos",
+          "keywords": [
+            "COBRO CREDITO",
+            "BANCO SANTANDER MEXI"
+          ]
+        },
+        {
+          "id": "cargos_interbancarios",
+          "label": "Cargos Interbancarios (TDC Externa)",
+          "keywords": []
         }
       ]
     },
@@ -647,6 +731,7 @@
   "transactionTypeRules": {
     "paymentPatterns": [
       "PAGO TARJETA",
+      "PAGO INTERBANCARIO TDC",
       "PAGO TDC",
       "BMOVIL.PAGO TDC",
       "SU PAGO GRACIAS",
@@ -675,6 +760,7 @@
     "feePatterns": [
       "ANUALIDAD",
       "COMISION",
+      "IVA ADMIN RENTA",
       "ADM.TAR.TIT",
       "ADMINISTRACION TARJ",
       "ANNUAL FEE",

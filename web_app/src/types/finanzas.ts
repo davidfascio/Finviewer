@@ -12,7 +12,7 @@
  *   de forma que `netSpend = grossSpend - refundsAndBonuses`.
  */
 
-export type AccountId = 'amazon_chase' | 'bbva_oro';
+export type AccountId = 'amazon_chase' | 'bbva_oro' | 'bbva_debito';
 
 export type CurrencyCode = 'USD' | 'MXN';
 
@@ -29,7 +29,10 @@ export type TransactionType =
   | 'bonus'
   | 'fee'
   | 'interest'
-  | 'payment';
+  | 'payment'
+  | 'deposit'
+  | 'withdrawal'
+  | 'interbank_charge';
 
 export type PurchaseChannel = 'online' | 'physical' | 'subscription' | 'other';
 

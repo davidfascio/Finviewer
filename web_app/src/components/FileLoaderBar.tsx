@@ -155,9 +155,9 @@ export function FileLoaderBar({
           )}
         </div>
         <p className="loader-bar__hint">
-          Arrastra o selecciona uno o varios <code>.pdf</code> (Chase / BBVA) o <code>.json</code>{' '}
-          para ir agregándolos al consolidado actual sin perder los anteriores (se deduplican
-          automáticamente). Usa <strong>Limpiar datos</strong> para empezar de cero.
+          Arrastra o selecciona uno o varios <code>.pdf</code> (Chase / BBVA Crédito y Débito) o{' '}
+          <code>.json</code> para ir agregándolos al consolidado actual sin perder los anteriores
+          (se deduplican automáticamente). Usa <strong>Limpiar datos</strong> para empezar de cero.
         </p>
         {errorMessage && <p className="loader-bar__error">{errorMessage}</p>}
         {warnings.length > 0 && (

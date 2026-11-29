@@ -1,6 +1,6 @@
 # Finviewer (`finanzas-consolidador`)
 
-Aplicación personal, autogestionada y sin servidor dedicado para consolidar estados de cuenta PDF de tarjetas de crédito (**Amazon Chase** en USD y **Tarjeta Oro BBVA** en MXN), exportar reportes a Excel (`.xlsx`), sincronizar con **Google Drive** y analizar tendencias desde **Chromebook, PC o Android**.
+Aplicación personal, autogestionada y sin servidor dedicado para consolidar estados de cuenta PDF de **Amazon Chase** (crédito USD), **Tarjeta Oro BBVA** (crédito MXN) y **Cuenta Débito BBVA / Libretón Nómina** (MXN — Depósitos/Abonos y Retiros/Cargos), exportar reportes a Excel (`.xlsx`), sincronizar con **Google Drive** y analizar tendencias desde **Chromebook, PC o Android**.
 
 ---
 
@@ -29,6 +29,7 @@ Finviewer/
 ├── parser_python/
 │   ├── parse_chase.py           # Extractor PDF/TXT para Amazon Chase (USD)
 │   ├── parse_bbva.py            # Extractor PDF/TXT + tabla MSI para Tarjeta Oro BBVA (MXN)
+│   ├── parse_bbva_debit.py      # Extractor PDF/TXT para Cuenta Débito BBVA (Depósitos/Abonos y Retiros/Cargos)
 │   ├── normalize.py             # Normalizador, deduplicador y consolidador a JSON
 │   └── export_excel.py          # Exportador multi-hoja a .xlsx (openpyxl o OpenXML nativo)
 ├── drive_sync/
@@ -36,7 +37,8 @@ Finviewer/
 ├── data_local/                  # IGNORADO EN GIT (PDFs reales, JSON y XLSX sensibles)
 │   ├── raw_pdfs/
 │   │   ├── chase/Credit/
-│   │   └── bbva/Credit/
+│   │   ├── bbva/Credit/
+│   │   └── bbva/Debit/
 │   └── processed/
 └── web_app/                     # Dashboard React + TypeScript + Vite (100% client-side)
     ├── index.html
@@ -86,8 +88,9 @@ npm install
 
 ### 1. Colocar tus estados de cuenta PDF
 Guarda tus PDFs dentro de `data_local/raw_pdfs/` (carpeta ignorada por Git):
-- Amazon Chase: `data_local/raw_pdfs/chase/Credit/`
-- Tarjeta Oro BBVA: `data_local/raw_pdfs/bbva/Credit/`
+- Amazon Chase (Crédito): `data_local/raw_pdfs/chase/Credit/`
+- Tarjeta Oro BBVA (Crédito): `data_local/raw_pdfs/bbva/Credit/`
+- Cuenta Débito BBVA (Libretón Nómina): `data_local/raw_pdfs/bbva/Debit/`
 
 ### 2. Extraer, consolidar y exportar a Excel
 
@@ -101,9 +104,13 @@ python3 parser_python/parse_bbva.py \
   --input data_local/raw_pdfs/bbva/Credit/ \
   --output data_local/processed/bbva_credit_raw.json
 
-# 2) Consolidar en un solo JSON
+python3 parser_python/parse_bbva_debit.py \
+  --input data_local/raw_pdfs/bbva/Debit/ \
+  --output data_local/processed/bbva_debit_raw.json
+
+# 2) Consolidar en un solo JSON (puedes combinar crédito y débito o generarlos por separado)
 python3 parser_python/normalize.py \
-  --input data_local/processed/chase_credit_raw.json data_local/processed/bbva_credit_raw.json \
+  --input data_local/processed/chase_credit_raw.json data_local/processed/bbva_credit_raw.json data_local/processed/bbva_debit_raw.json \
   --output data_local/processed/consolidado.json
 
 # 3) Exportar libro Excel (5 hojas: Resumen_Mensual, Por_Subcategoria, Subcategoria_vs_Mes, Planes_MSI_Activos, Movimientos)

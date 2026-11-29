@@ -36,6 +36,11 @@ export function TransactionsTable({
   const [channelOrSubFilter, setChannelOrSubFilter] = useState<string>('ALL');
   const [showPayments, setShowPayments] = useState(false);
 
+  const excludedCount = useMemo(
+    () => transactions.filter((tx) => tx.isExcludedFromSpend).length,
+    [transactions],
+  );
+
   // Cuenta cuántas transacciones existen por subcategoría para dar contexto en el selector.
   const subcategoryCounts = useMemo(() => {
     const counts = new Map<string, number>();
@@ -175,7 +180,10 @@ export function TransactionsTable({
           onChange={(e) => setTypeFilter(e.target.value as TransactionType | 'ALL')}
         >
           <option value="ALL">Todos los tipos</option>
-          <option value="charge">Cargos</option>
+          <option value="charge">Cargos (Crédito)</option>
+          <option value="deposit">Depósitos / Abonos (Débito)</option>
+          <option value="withdrawal">Retiros / Cargos (Débito)</option>
+          <option value="interbank_charge">Cargos interbancarios</option>
           <option value="refund">Reembolsos</option>
           <option value="bonus">Bonificaciones</option>
           <option value="credit">Créditos</option>
@@ -219,7 +227,9 @@ export function TransactionsTable({
             checked={showPayments}
             onChange={(e) => setShowPayments(e.target.checked)}
           />
-          <span>Mostrar pagos a tarjeta</span>
+          <span>
+            Mostrar pagos a tarjeta{excludedCount > 0 ? ` (${excludedCount})` : ''}
+          </span>
         </label>
       </div>
 
@@ -302,7 +312,11 @@ export function TransactionsTable({
                       <div className="tx-badges-row">
                         <span
                           className={`pill ${
-                            tx.accountId === 'amazon_chase' ? 'pill--chase' : 'pill--bbva'
+                            tx.accountId === 'amazon_chase'
+                              ? 'pill--chase'
+                              : tx.accountId === 'bbva_debito'
+                                ? 'pill--bbva-debit'
+                                : 'pill--bbva'
                           }`}
                         >
                           {getAccountShortName(tx.accountId)}
@@ -326,9 +340,12 @@ export function TransactionsTable({
                             className={`pill ${
                               tx.transactionType === 'payment'
                                 ? 'pill--neutral'
-                                : isCredit
-                                  ? 'pill--positive'
-                                  : 'pill--warning'
+                                : tx.transactionType === 'withdrawal' ||
+                                    tx.transactionType === 'interbank_charge'
+                                  ? 'pill--debit-out'
+                                  : isCredit
+                                    ? 'pill--positive'
+                                    : 'pill--warning'
                             }`}
                           >
                             {getTransactionTypeLabel(tx.transactionType)}

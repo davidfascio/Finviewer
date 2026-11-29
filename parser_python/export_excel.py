@@ -44,6 +44,9 @@ TX_TYPE_LABELS = {
     "fee": "Comisión",
     "interest": "Interés",
     "payment": "Pago tarjeta",
+    "deposit": "Depósito / Abono",
+    "withdrawal": "Retiro / Cargo",
+    "interbank_charge": "Cargo interbancario",
 }
 
 
@@ -81,7 +84,11 @@ def build_workbook_tables(
         accounts = dataset.get("accounts", {})
         if acc_id in accounts and accounts[acc_id].get("name"):
             return str(accounts[acc_id]["name"])
-        return "Amazon Chase" if acc_id == "amazon_chase" else "Tarjeta Oro BBVA"
+        if acc_id == "amazon_chase":
+            return "Amazon Chase"
+        if acc_id == "bbva_debito":
+            return "Cuenta Débito BBVA"
+        return "Tarjeta Oro BBVA"
 
     # ------------------------------------------------------------------
     # 1. Resumen_Mensual
@@ -91,22 +98,24 @@ def build_workbook_tables(
         "Compras Nuevas (MXN)",
         "MSI Arrastrados (MXN)",
         "Gasto Bruto (MXN)",
-        "Reembolsos/Bonif (MXN)",
-        "Gasto Neto (MXN)",
+        "Reembolsos/Abonos (MXN)",
+        "Gasto/Flujo Neto (MXN)",
         "Amazon Chase Neto (MXN)",
         "BBVA Oro Neto (MXN)",
-        "Gasto Neto (USD)",
+        "BBVA Débito Neto (MXN)",
+        "Neto (USD)",
         "Movimientos",
     ]
     resumen_rows: list[list[Any]] = []
     tot_new_mxn = tot_msi_mxn = tot_gross_mxn = tot_ref_mxn = tot_net_mxn = 0.0
-    tot_chase_mxn = tot_bbva_mxn = tot_net_usd = 0.0
+    tot_chase_mxn = tot_bbva_mxn = tot_bbva_debit_mxn = tot_net_usd = 0.0
     tot_count = 0
 
     for m in monthly_summaries:
         totals = m["totals"]
         chase_net = float(m.get("byAccount", {}).get("amazon_chase", {}).get("netSpendMxn", 0.0))
         bbva_net = float(m.get("byAccount", {}).get("bbva_oro", {}).get("netSpendMxn", 0.0))
+        bbva_debit_net = float(m.get("byAccount", {}).get("bbva_debito", {}).get("netSpendMxn", 0.0))
         new_mxn = float(m.get("newChargesMxn", 0.0))
         msi_mxn = float(m.get("msiInstallmentsMxn", 0.0))
         gross_mxn = float(totals.get("grossSpendMxn", 0.0))
@@ -122,6 +131,7 @@ def build_workbook_tables(
         tot_net_mxn += net_mxn
         tot_chase_mxn += chase_net
         tot_bbva_mxn += bbva_net
+        tot_bbva_debit_mxn += bbva_debit_net
         tot_net_usd += net_usd
         tot_count += cnt
 
@@ -135,6 +145,7 @@ def build_workbook_tables(
                 round(net_mxn, 2),
                 round(chase_net, 2),
                 round(bbva_net, 2),
+                round(bbva_debit_net, 2),
                 round(net_usd, 2),
                 cnt,
             ]
@@ -151,6 +162,7 @@ def build_workbook_tables(
                 round(tot_net_mxn, 2),
                 round(tot_chase_mxn, 2),
                 round(tot_bbva_mxn, 2),
+                round(tot_bbva_debit_mxn, 2),
                 round(tot_net_usd, 2),
                 tot_count,
             ]
@@ -432,7 +444,7 @@ def build_workbook_tables(
         )
 
     return {
-        "Resumen_Mensual": (resumen_headers, resumen_rows, {1, 2, 3, 4, 5, 6, 7, 8}),
+        "Resumen_Mensual": (resumen_headers, resumen_rows, {1, 2, 3, 4, 5, 6, 7, 8, 9}),
         "Por_Subcategoria": (sub_headers, sub_rows, {3, 4, 5, 7}),
         "Subcategoria_vs_Mes": (
             matrix_headers,

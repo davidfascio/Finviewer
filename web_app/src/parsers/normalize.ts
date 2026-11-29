@@ -86,6 +86,7 @@ function matchesAnyPattern(textUpper: string, patterns: string[]): boolean {
 function categorizeTransaction(
   descriptionRaw: string,
   accountId: AccountId,
+  amountNative?: number,
 ): {
   merchantNormalized: string;
   categoryId: string;
@@ -94,6 +95,23 @@ function categorizeTransaction(
   txTypeOverride?: TransactionType;
 } {
   const descUpper = normalizeText(descriptionRaw);
+
+  // En débito BBVA, un abono `PAGO CUENTA DE TERCERO` (monto < 0) es ingreso/depósito,
+  // mientras que el cargo con el mismo título (monto > 0) es transferencia enviada.
+  if (
+    accountId === 'bbva_debito' &&
+    amountNative !== undefined &&
+    amountNative < 0 &&
+    descUpper.includes('PAGO CUENTA DE TERCERO')
+  ) {
+    return {
+      merchantNormalized: cleanMerchantDisplay(descriptionRaw),
+      categoryId: 'ingresos_y_depositos',
+      subcategoryId: 'depositos_y_abonos',
+      channel: 'other',
+      txTypeOverride: 'deposit',
+    };
+  }
 
   const merchantRules = [...categoriesConfig.merchantRules].sort(
     (a, b) => (a.priority ?? 999) - (b.priority ?? 999),
@@ -160,6 +178,9 @@ function classifyTransactionType(
     if (matchesAnyPattern(descUpper, rules.refundPatterns)) {
       return { transactionType: 'refund', isExcludedFromSpend: false };
     }
+    if (raw.account_id === 'bbva_debito') {
+      return { transactionType: 'deposit', isExcludedFromSpend: false };
+    }
     return { transactionType: 'credit', isExcludedFromSpend: false };
   }
   if (matchesAnyPattern(descUpper, rules.interestPatterns)) {
@@ -167,6 +188,9 @@ function classifyTransactionType(
   }
   if (matchesAnyPattern(descUpper, rules.feePatterns)) {
     return { transactionType: 'fee', isExcludedFromSpend: false };
+  }
+  if (raw.account_id === 'bbva_debito') {
+    return { transactionType: 'withdrawal', isExcludedFromSpend: false };
   }
   return { transactionType: 'charge', isExcludedFromSpend: false };
 }
@@ -369,6 +393,7 @@ function buildMonthlySummaries(transactions: NormalizedTransaction[]): MonthlySu
       const byAccount: Record<AccountId, Accumulator> = {
         amazon_chase: makeAcc(),
         bbva_oro: makeAcc(),
+        bbva_debito: makeAcc(),
       };
       const byCategory = new Map<string, Accumulator>();
       const bySubcategory = new Map<string, Accumulator>();
@@ -436,6 +461,7 @@ function buildMonthlySummaries(transactions: NormalizedTransaction[]): MonthlySu
         byAccount: {
           amazon_chase: accToBreakdown(byAccount.amazon_chase),
           bbva_oro: accToBreakdown(byAccount.bbva_oro),
+          bbva_debito: accToBreakdown(byAccount.bbva_debito),
         },
         byCategory: categoryBreakdowns,
       };
@@ -527,6 +553,97 @@ function buildActiveMsiPlans(
   return activePlans;
 }
 
+function parseIsoToUtcMs(isoDate: string): number {
+  const [y, m, d] = isoDate.split('-').map(Number);
+  return Date.UTC(y, (m || 1) - 1, d || 1);
+}
+
+/**
+ * Concilia pagos a TDC hechos desde `bbva_debito` contra movimientos de tarjetas de crédito
+ * cargadas por la misma cantidad (dentro de `maxDayDiff` días). Si no existe un movimiento
+ * de crédito relacionado, se reclasifica como `interbank_charge` ("Cargo interbancario")
+ * y se acumula en el total de cargos (`isExcludedFromSpend: false`).
+ */
+function reconcileDebitCardPayments(
+  transactions: NormalizedTransaction[],
+  maxDayDiff = 7,
+): NormalizedTransaction[] {
+  const MS_PER_DAY = 86_400_000;
+  const creditCandidates: Array<{
+    idx: number;
+    tx: NormalizedTransaction;
+    ms: number;
+  }> = [];
+
+  for (let i = 0; i < transactions.length; i += 1) {
+    const tx = transactions[i];
+    if (tx.accountId !== 'bbva_debito' && tx.amountNative < 0) {
+      creditCandidates.push({
+        idx: i,
+        tx,
+        ms: parseIsoToUtcMs(tx.transactionDate),
+      });
+    }
+  }
+
+  const matchedCreditIndices = new Set<number>();
+
+  return transactions.map((tx) => {
+    if (
+      tx.accountId !== 'bbva_debito' ||
+      tx.transactionType !== 'payment' ||
+      tx.amountNative <= 0
+    ) {
+      return tx;
+    }
+
+    const debMs = parseIsoToUtcMs(tx.transactionDate);
+    const debAmt = round2(Math.abs(tx.amountMxn));
+
+    let bestMatch: { priority: number; dayDiff: number; credIdx: number } | null = null;
+
+    for (const cand of creditCandidates) {
+      if (matchedCreditIndices.has(cand.idx)) {
+        continue;
+      }
+      const dayDiff = Math.round(Math.abs(debMs - cand.ms) / MS_PER_DAY);
+      if (dayDiff > maxDayDiff) {
+        continue;
+      }
+      const credAmtMxn = round2(Math.abs(cand.tx.amountMxn));
+      const credAmtNat =
+        cand.tx.currency === 'MXN' ? round2(Math.abs(cand.tx.amountNative)) : null;
+      const sameAmount =
+        Math.abs(debAmt - credAmtMxn) <= 0.01 ||
+        (credAmtNat !== null && Math.abs(debAmt - credAmtNat) <= 0.01);
+      if (!sameAmount) {
+        continue;
+      }
+      const priority = cand.tx.transactionType === 'payment' ? 0 : 1;
+      if (
+        !bestMatch ||
+        priority < bestMatch.priority ||
+        (priority === bestMatch.priority && dayDiff < bestMatch.dayDiff)
+      ) {
+        bestMatch = { priority, dayDiff, credIdx: cand.idx };
+      }
+    }
+
+    if (bestMatch) {
+      matchedCreditIndices.add(bestMatch.credIdx);
+      return tx;
+    }
+
+    return {
+      ...tx,
+      transactionType: 'interbank_charge',
+      isExcludedFromSpend: false,
+      categoryId: 'efectivo_y_transferencias',
+      subcategoryId: 'cargos_interbancarios',
+    };
+  });
+}
+
 export function consolidateRawTransactions(
   rawTransactions: RawTransaction[],
   referenceFxRate: number = DEFAULT_FX_RATE,
@@ -536,7 +653,7 @@ export function consolidateRawTransactions(
 
   for (const raw of rawTransactions) {
     const calendarMonth = raw.transaction_date.slice(0, 7) as CalendarMonth;
-    const cat = categorizeTransaction(raw.description_raw, raw.account_id);
+    const cat = categorizeTransaction(raw.description_raw, raw.account_id, raw.amount_native);
     const { transactionType, isExcludedFromSpend } = classifyTransactionType(
       raw,
       cat.txTypeOverride,
@@ -572,15 +689,17 @@ export function consolidateRawTransactions(
     }
   }
 
-  const deduped = Array.from(seen.values()).sort((a, b) => {
-    if (a.transactionDate !== b.transactionDate) {
-      return a.transactionDate.localeCompare(b.transactionDate);
-    }
-    if (a.accountId !== b.accountId) {
-      return a.accountId.localeCompare(b.accountId);
-    }
-    return a.id.localeCompare(b.id);
-  });
+  const deduped = reconcileDebitCardPayments(
+    Array.from(seen.values()).sort((a, b) => {
+      if (a.transactionDate !== b.transactionDate) {
+        return a.transactionDate.localeCompare(b.transactionDate);
+      }
+      if (a.accountId !== b.accountId) {
+        return a.accountId.localeCompare(b.accountId);
+      }
+      return a.id.localeCompare(b.id);
+    }),
+  );
 
   return {
     schemaVersion: SCHEMA_VERSION,

@@ -20,6 +20,18 @@ interface MonthlyTrendChartProps {
   onResetRange: () => void;
 }
 
+function formatCompactBarValue(value: number, currency: CurrencyCode): string {
+  const abs = Math.abs(value);
+  const symbol = currency === 'MXN' ? '$' : 'US$';
+  if (abs >= 1_000_000) {
+    return `${symbol}${(abs / 1_000_000).toFixed(2)}M`;
+  }
+  if (abs >= 1_000) {
+    return `${symbol}${(abs / 1_000).toFixed(abs >= 100_000 ? 0 : 1)}k`;
+  }
+  return `${symbol}${Math.round(abs)}`;
+}
+
 export function MonthlyTrendChart({
   data,
   currency,
@@ -33,7 +45,7 @@ export function MonthlyTrendChart({
       <section className="card panel">
         <div className="panel__header">
           <div>
-            <h2>Tendencia por mes calendario real</h2>
+            <h2>Tendencia por mes calendario real (Cash Flow)</h2>
             <p className="panel__subtitle">Sin movimientos para el rango seleccionado.</p>
           </div>
           {!isFullRange && (
@@ -47,31 +59,36 @@ export function MonthlyTrendChart({
   }
 
   const maxValue = Math.max(
-    ...data.map((d) => Math.max(d.gross, Math.max(d.net, 0))),
+    ...data.map((d) => Math.max(d.refunds, d.gross, 0)),
     1,
   );
-  const chartHeight = 240;
-  const topPad = 26;
+
+  const chartHeight = 252;
+  const topPad = 28;
   const bottomPad = 36;
   const usableHeight = chartHeight - topPad - bottomPad;
-  const groupWidth = Math.max(96, Math.floor(1140 / Math.max(data.length, 1)));
-  const svgWidth = Math.max(680, data.length * groupWidth + 40);
+  const baseLineY = topPad + usableHeight;
+
+  const leftPad = 16;
+  const groupWidth = Math.max(116, Math.floor(1140 / Math.max(data.length, 1)));
+  const svgWidth = Math.max(680, data.length * groupWidth + leftPad + 24);
   const isSingleMonth = data.length === 1 && !isFullRange;
 
   return (
     <section className="card panel">
       <div className="panel__header">
         <div>
-          <h2>Tendencia por mes calendario real</h2>
+          <h2>Tendencia por mes calendario real (Cash Flow)</h2>
           <p className="panel__subtitle">
             {isFullRange ? (
               <>
-                Agrupado por fecha real de operación (<code>YYYY-MM</code>). Haz clic en un mes para
-                enfocarlo.
+                Comparativo mensual de <strong>Reemb. / Abonos</strong> (izquierda) vs.{' '}
+                <strong>Bruto</strong> (derecha) por fecha real (<code>YYYY-MM</code>). Haz clic en
+                un mes para enfocarlo.
               </>
             ) : (
               <>
-                Mostrando rango: <strong>{rangeLabel}</strong>.
+                Mostrando rango: <strong>{rangeLabel}</strong> (Reemb./Abonos vs. Bruto).
               </>
             )}
           </p>
@@ -83,13 +100,13 @@ export function MonthlyTrendChart({
             </button>
           )}
           <span className="chart-legend__item">
-            <span className="swatch swatch--new" /> Compras nuevas
+            <span className="swatch swatch--net" /> Reemb. / Abonos
+          </span>
+          <span className="chart-legend__item">
+            <span className="swatch swatch--new" /> Bruto (Compras / Cargos)
           </span>
           <span className="chart-legend__item">
             <span className="swatch swatch--msi" /> MSI arrastrados
-          </span>
-          <span className="chart-legend__item">
-            <span className="swatch swatch--net" /> Gasto neto
           </span>
         </div>
       </div>
@@ -99,35 +116,38 @@ export function MonthlyTrendChart({
           className="trend-svg"
           viewBox={`0 0 ${svgWidth} ${chartHeight}`}
           role="img"
-          aria-label="Gráfica de gasto mensual bruto, MSI y neto"
+          aria-label="Gráfica mensual de flujo de efectivo: Reembolsos y Abonos frente a Gasto Bruto"
         >
           {[0, 0.25, 0.5, 0.75, 1].map((ratio) => {
-            const y = topPad + usableHeight * (1 - ratio);
+            const y = baseLineY - usableHeight * ratio;
             return (
               <line
                 key={ratio}
-                x1={16}
+                x1={leftPad}
                 x2={svgWidth - 16}
                 y1={y}
                 y2={y}
-                className="trend-svg__grid"
+                className={ratio === 0 ? 'trend-svg__zero-axis' : 'trend-svg__grid'}
               />
             );
           })}
 
           {data.map((item, idx) => {
-            const xCenter = 16 + idx * groupWidth + groupWidth / 2;
-            const barWidth = Math.min(26, Math.floor(groupWidth * 0.28));
-            const gap = 4;
+            const xCenter = leftPad + idx * groupWidth + groupWidth / 2;
+            const barWidth = Math.min(28, Math.floor(groupWidth * 0.26));
+            const gap = 6;
 
+            const inflowHeight = (Math.max(item.refunds, 0) / maxValue) * usableHeight;
             const newHeight = (Math.max(item.newCharges, 0) / maxValue) * usableHeight;
             const msiHeight = (Math.max(item.msiInstallments, 0) / maxValue) * usableHeight;
-            const netHeight = (Math.max(item.net, 0) / maxValue) * usableHeight;
 
-            const baseLineY = topPad + usableHeight;
+            const leftBarX = xCenter - barWidth - gap / 2;
+            const rightBarX = xCenter + gap / 2;
+
+            const inflowY = baseLineY - inflowHeight;
             const newY = baseLineY - newHeight;
             const msiY = newY - msiHeight;
-            const netY = baseLineY - netHeight;
+            const grossTopY = item.msiInstallments > 0 ? msiY : newY;
 
             return (
               <g
@@ -136,56 +156,77 @@ export function MonthlyTrendChart({
                 onClick={() => onSelectMonth(item.calendarMonth)}
               >
                 <title>
-                  {`${formatMonthLabel(item.calendarMonth, true)}\nBruto: ${formatMoney(item.gross, currency)} (Nuevas: ${formatMoney(item.newCharges, currency)} | MSI: ${formatMoney(item.msiInstallments, currency)})\nReembolsos/Bonif.: ${formatMoney(item.refunds, currency)}\nNeto: ${formatMoney(item.net, currency)}`}
+                  {`${formatMonthLabel(item.calendarMonth, true)}\nReemb./Abonos: ${formatMoney(item.refunds, currency)}\nBruto: ${formatMoney(item.gross, currency)} (Nuevas: ${formatMoney(item.newCharges, currency)} | MSI: ${formatMoney(item.msiInstallments, currency)})\nDiferencia neta: ${formatMoney(item.net, currency)}`}
                 </title>
 
                 {isSingleMonth && (
                   <rect
-                    x={xCenter - barWidth - gap - 8}
-                    y={topPad - 8}
-                    width={(barWidth + gap) * 2 + 16}
-                    height={usableHeight + 36}
+                    x={xCenter - barWidth - gap - 10}
+                    y={topPad - 10}
+                    width={(barWidth + gap) * 2 + 20}
+                    height={chartHeight - topPad + 4}
                     rx={10}
                     className="trend-svg__highlight"
                   />
                 )}
 
-                <rect
-                  x={xCenter - barWidth - gap / 2}
-                  y={newY}
-                  width={barWidth}
-                  height={Math.max(newHeight, 0)}
-                  rx={4}
-                  className="trend-svg__bar-new"
-                />
+                {/* Barra izquierda: Reembolsos / Abonos */}
+                {item.refunds > 0 && (
+                  <rect
+                    x={leftBarX}
+                    y={inflowY}
+                    width={barWidth}
+                    height={Math.max(inflowHeight, 2)}
+                    rx={4}
+                    className="trend-svg__bar-net"
+                  />
+                )}
+
+                {/* Barra derecha: Bruto (Compras nuevas + MSI arrastrados) */}
+                {item.newCharges > 0 && (
+                  <rect
+                    x={rightBarX}
+                    y={newY}
+                    width={barWidth}
+                    height={Math.max(newHeight, 2)}
+                    rx={4}
+                    className="trend-svg__bar-new"
+                  />
+                )}
                 {item.msiInstallments > 0 && (
                   <rect
-                    x={xCenter - barWidth - gap / 2}
+                    x={rightBarX}
                     y={msiY}
                     width={barWidth}
-                    height={Math.max(msiHeight, 0)}
+                    height={Math.max(msiHeight, 2)}
                     rx={4}
                     className="trend-svg__bar-msi"
                   />
                 )}
 
-                <rect
-                  x={xCenter + gap / 2}
-                  y={netY}
-                  width={barWidth}
-                  height={Math.max(netHeight, 0)}
-                  rx={4}
-                  className="trend-svg__bar-net"
-                />
+                {/* Etiqueta izquierda: Reemb. / Abonos */}
+                {item.refunds > 0 && (
+                  <text
+                    x={xCenter - gap / 2}
+                    y={inflowY - 6}
+                    textAnchor="end"
+                    className="trend-svg__value trend-svg__value--negative"
+                  >
+                    {formatCompactBarValue(item.refunds, currency)}
+                  </text>
+                )}
 
-                <text
-                  x={xCenter}
-                  y={Math.min(msiY, netY) - 6}
-                  textAnchor="middle"
-                  className="trend-svg__value"
-                >
-                  {formatMoney(item.net, currency)}
-                </text>
+                {/* Etiqueta derecha: Bruto */}
+                {item.gross > 0 && (
+                  <text
+                    x={xCenter + gap / 2}
+                    y={grossTopY - 6}
+                    textAnchor="start"
+                    className="trend-svg__value"
+                  >
+                    {formatCompactBarValue(item.gross, currency)}
+                  </text>
+                )}
 
                 <text
                   x={xCenter}
@@ -206,10 +247,10 @@ export function MonthlyTrendChart({
           <thead>
             <tr>
               <th>Mes</th>
+              <th className="num">Reemb./Abonos</th>
               <th className="num">Nuevas</th>
               <th className="num">MSI</th>
               <th className="num">Bruto</th>
-              <th className="num">Reemb./Bonif.</th>
               <th className="num">Neto</th>
             </tr>
           </thead>
@@ -223,14 +264,16 @@ export function MonthlyTrendChart({
                 <td>
                   <strong>{formatMonthLabel(row.calendarMonth)}</strong>
                 </td>
-                <td className="num">{formatMoney(row.newCharges, currency)}</td>
-                <td className="num">{formatMoney(row.msiInstallments, currency)}</td>
-                <td className="num">{formatMoney(row.gross, currency)}</td>
                 <td className="num text-positive">
                   {row.refunds > 0 ? `-${formatMoney(row.refunds, currency)}` : '—'}
                 </td>
+                <td className="num">{formatMoney(row.newCharges, currency)}</td>
+                <td className="num">{formatMoney(row.msiInstallments, currency)}</td>
                 <td className="num">
-                  <strong>{formatMoney(row.net, currency)}</strong>
+                  <strong>{formatMoney(row.gross, currency)}</strong>
+                </td>
+                <td className={`num ${row.net < 0 ? 'text-positive' : ''}`}>
+                  {formatMoney(row.net, currency)}
                 </td>
               </tr>
             ))}

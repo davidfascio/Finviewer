@@ -329,7 +329,7 @@ export function App() {
           </div>
           <div>
             <h1>Finviewer</h1>
-            <p>Consolidador financiero personal · Amazon Chase + Tarjeta Oro BBVA</p>
+            <p>Consolidador financiero personal · Amazon Chase + BBVA Oro + BBVA Débito</p>
           </div>
         </div>
 
@@ -374,14 +374,15 @@ export function App() {
 
           <select
             className="input-control"
-            aria-label="Filtrar por tarjeta"
+            aria-label="Filtrar por cuenta"
             value={accountFilter}
             onChange={(e) => handleSelectAccount(e.target.value as AccountId | 'ALL')}
             disabled={!dataset}
           >
-            <option value="ALL">Todas las tarjetas</option>
+            <option value="ALL">Todas las cuentas</option>
             <option value="amazon_chase">Amazon Chase (USD)</option>
             <option value="bbva_oro">Tarjeta Oro BBVA (MXN)</option>
+            <option value="bbva_debito">Cuenta Débito BBVA (MXN)</option>
           </select>
 
           <div className="month-range" role="group" aria-label="Rango de meses a desplegar">
@@ -454,6 +455,7 @@ export function App() {
             <KpiCards
               currency={currency}
               periodLabel={periodLabel}
+              accountFilter={accountFilter}
               grossMxn={periodMetrics.grossMxn}
               refundsMxn={periodMetrics.refundsMxn}
               netMxn={periodMetrics.netMxn}
@@ -527,9 +529,10 @@ export function App() {
             <h2>Listo para cargar tus estados de cuenta</h2>
             <p>
               No hay gastos de ejemplo precargados. Sube directamente uno o varios archivos{' '}
-              <code>.pdf</code> de <strong>Amazon Chase</strong> y/o{' '}
-              <strong>Tarjeta Oro BBVA</strong>, o un <code>consolidado.json</code> usando el botón
-              superior o arrastrándolos a la zona de carga.
+              <code>.pdf</code> de <strong>Amazon Chase</strong>,{' '}
+              <strong>Tarjeta Oro BBVA</strong> y/o <strong>Cuenta Débito BBVA</strong>, o un{' '}
+              <code>consolidado.json</code> usando el botón superior o arrastrándolos a la zona de
+              carga.
             </p>
             <div className="empty-dashboard__steps">
               <div>
