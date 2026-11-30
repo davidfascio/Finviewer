@@ -1261,6 +1261,19 @@ code {
   font-weight: 700;
 }
 
+.tx-summary-bar__sub {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem 0.75rem;
+  margin-top: 0.15rem;
+  font-size: 0.76rem;
+  color: var(--text-muted);
+}
+
+.tx-summary-bar__sub strong {
+  color: var(--text);
+}
+
 .checkbox-control {
   display: inline-flex;
   align-items: center;

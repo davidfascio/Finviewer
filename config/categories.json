@@ -552,7 +552,7 @@
         },
         {
           "id": "spei_inversiones_nafin",
-          "label": "Inversiones / NAFIN (SPEI)",
+          "label": "Inversiones / NAFIN (No gasto)",
           "keywords": [
             "SPEI ENVIADO NAFIN"
           ]
@@ -770,6 +770,9 @@
     "interestPatterns": [
       "INTERESES",
       "INTEREST CHARGE"
+    ],
+    "investmentPatterns": [
+      "SPEI ENVIADO NAFIN"
     ]
   }
 }

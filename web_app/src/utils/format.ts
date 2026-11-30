@@ -136,6 +136,8 @@ export function getTransactionTypeLabel(type: TransactionType): string {
       return 'Retiro / Cargo';
     case 'interbank_charge':
       return 'Cargo interbancario';
+    case 'investment':
+      return 'Inversión (No gasto)';
   }
 }
 

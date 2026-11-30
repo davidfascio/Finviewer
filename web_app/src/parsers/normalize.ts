@@ -168,8 +168,18 @@ function classifyTransactionType(
   if (matchesAnyPattern(descUpper, rules.paymentPatterns)) {
     return { transactionType: 'payment', isExcludedFromSpend: true };
   }
+  if (
+    raw.amount_native > 0 &&
+    rules.investmentPatterns &&
+    matchesAnyPattern(descUpper, rules.investmentPatterns)
+  ) {
+    return { transactionType: 'investment', isExcludedFromSpend: true };
+  }
   if (txTypeOverride) {
-    return { transactionType: txTypeOverride, isExcludedFromSpend: txTypeOverride === 'payment' };
+    return {
+      transactionType: txTypeOverride,
+      isExcludedFromSpend: txTypeOverride === 'payment' || txTypeOverride === 'investment',
+    };
   }
   if (raw.amount_native < 0) {
     if (matchesAnyPattern(descUpper, rules.bonusPatterns)) {

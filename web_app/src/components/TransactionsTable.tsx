@@ -56,9 +56,10 @@ export function TransactionsTable({
 
   const filtered = useMemo(() => {
     const query = search.trim().toLowerCase();
+    const forceShowExcluded = typeFilter === 'payment' || typeFilter === 'investment';
     return transactions
       .filter((tx) => {
-        if (!showPayments && tx.isExcludedFromSpend) {
+        if (!showPayments && !forceShowExcluded && tx.isExcludedFromSpend) {
           return false;
         }
         if (selectedCategoryId && tx.categoryId !== selectedCategoryId) {
@@ -111,6 +112,10 @@ export function TransactionsTable({
   const summary = useMemo(() => {
     let totalCargos = 0;
     let cargosCount = 0;
+    let totalNuevos = 0;
+    let nuevosCount = 0;
+    let totalMsi = 0;
+    let msiCount = 0;
     let totalAbonos = 0;
     let abonosCount = 0;
 
@@ -119,6 +124,14 @@ export function TransactionsTable({
       if (tx.amountNative >= 0) {
         totalCargos += value;
         cargosCount += 1;
+        const isCarriedMsi = Boolean(tx.msi?.isMsi && !tx.msi.isNewPurchaseThisMonth);
+        if (isCarriedMsi) {
+          totalMsi += value;
+          msiCount += 1;
+        } else {
+          totalNuevos += value;
+          nuevosCount += 1;
+        }
       } else {
         totalAbonos += value;
         abonosCount += 1;
@@ -128,6 +141,10 @@ export function TransactionsTable({
     return {
       totalCargos,
       cargosCount,
+      totalNuevos,
+      nuevosCount,
+      totalMsi,
+      msiCount,
       totalAbonos,
       abonosCount,
       netoListado: totalCargos + totalAbonos,
@@ -190,6 +207,7 @@ export function TransactionsTable({
           <option value="fee">Comisiones</option>
           <option value="interest">Intereses</option>
           <option value="payment">Pagos a tarjeta</option>
+          <option value="investment">Inversiones (No gasto)</option>
         </select>
 
         <select
@@ -228,7 +246,7 @@ export function TransactionsTable({
             onChange={(e) => setShowPayments(e.target.checked)}
           />
           <span>
-            Mostrar pagos a tarjeta{excludedCount > 0 ? ` (${excludedCount})` : ''}
+            Mostrar pagos a tarjeta y no gastos{excludedCount > 0 ? ` (${excludedCount})` : ''}
           </span>
         </label>
       </div>
@@ -241,6 +259,16 @@ export function TransactionsTable({
           <strong className="tx-summary-bar__value">
             {formatMoney(summary.totalCargos, currency)}
           </strong>
+          <div className="tx-summary-bar__sub">
+            <span>
+              Nuevos ({summary.nuevosCount}):{' '}
+              <strong>{formatMoney(summary.totalNuevos, currency)}</strong>
+            </span>
+            <span>
+              MSI ({summary.msiCount}):{' '}
+              <strong>{formatMoney(summary.totalMsi, currency)}</strong>
+            </span>
+          </div>
         </div>
 
         <div className="tx-summary-bar__item">
@@ -338,7 +366,8 @@ export function TransactionsTable({
                         {tx.transactionType !== 'charge' && (
                           <span
                             className={`pill ${
-                              tx.transactionType === 'payment'
+                              tx.transactionType === 'payment' ||
+                              tx.transactionType === 'investment'
                                 ? 'pill--neutral'
                                 : tx.transactionType === 'withdrawal' ||
                                     tx.transactionType === 'interbank_charge'

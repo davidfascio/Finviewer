@@ -46,6 +46,7 @@ TransactionType = Literal[
     "deposit",
     "withdrawal",
     "interbank_charge",
+    "investment",
 ]
 PurchaseChannel = Literal["online", "physical", "subscription", "other"]
 FxRateSource = Literal["statement_exchg_rate", "reference_config", "identity"]
@@ -410,8 +411,13 @@ def classify_transaction_type(
     if _matches_any_pattern(desc_upper, type_rules.get("paymentPatterns", [])):
         return "payment", True
 
+    if raw.amount_native > 0 and _matches_any_pattern(
+        desc_upper, type_rules.get("investmentPatterns", [])
+    ):
+        return "investment", True
+
     if tx_type_override is not None:
-        return tx_type_override, tx_type_override == "payment"
+        return tx_type_override, tx_type_override in ("payment", "investment")
 
     if raw.amount_native < 0:
         if _matches_any_pattern(desc_upper, type_rules.get("bonusPatterns", [])):

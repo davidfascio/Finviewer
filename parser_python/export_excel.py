@@ -47,6 +47,7 @@ TX_TYPE_LABELS = {
     "deposit": "Depósito / Abono",
     "withdrawal": "Retiro / Cargo",
     "interbank_charge": "Cargo interbancario",
+    "investment": "Inversión (No gasto)",
 }
 
 

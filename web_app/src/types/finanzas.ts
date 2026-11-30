@@ -32,7 +32,8 @@ export type TransactionType =
   | 'payment'
   | 'deposit'
   | 'withdrawal'
-  | 'interbank_charge';
+  | 'interbank_charge'
+  | 'investment';
 
 export type PurchaseChannel = 'online' | 'physical' | 'subscription' | 'other';
 
@@ -231,6 +232,7 @@ export interface TransactionTypeRules {
   refundPatterns: string[];
   feePatterns: string[];
   interestPatterns: string[];
+  investmentPatterns?: string[];
 }
 
 export interface CategoriesConfig {
