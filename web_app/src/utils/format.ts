@@ -138,6 +138,12 @@ export function getTransactionTypeLabel(type: TransactionType): string {
       return 'Cargo interbancario';
     case 'investment':
       return 'Inversión (No gasto)';
+    case 'yield':
+      return 'Rendimiento';
+    case 'investment_interest':
+      return 'Intereses ganados';
+    case 'tax_withholding':
+      return 'Retención ISR';
   }
 }
 
@@ -147,6 +153,9 @@ export function getAccountShortName(accountId: AccountId): string {
   }
   if (accountId === 'bbva_debito') {
     return 'BBVA Débito';
+  }
+  if (accountId === 'nafin_inversion') {
+    return 'NAFIN Inversión';
   }
   return 'BBVA Oro';
 }
@@ -196,6 +205,7 @@ export function computeFilteredMetrics(transactions: NormalizedTransaction[]) {
     amazon_chase: { grossMxn: 0, refundsMxn: 0, netMxn: 0, grossUsd: 0, refundsUsd: 0, netUsd: 0, count: 0 },
     bbva_oro: { grossMxn: 0, refundsMxn: 0, netMxn: 0, grossUsd: 0, refundsUsd: 0, netUsd: 0, count: 0 },
     bbva_debito: { grossMxn: 0, refundsMxn: 0, netMxn: 0, grossUsd: 0, refundsUsd: 0, netUsd: 0, count: 0 },
+    nafin_inversion: { grossMxn: 0, refundsMxn: 0, netMxn: 0, grossUsd: 0, refundsUsd: 0, netUsd: 0, count: 0 },
   };
 
   const catMap = new Map<
@@ -276,7 +286,7 @@ export function computeFilteredMetrics(transactions: NormalizedTransaction[]) {
     }
   }
 
-  for (const id of ['amazon_chase', 'bbva_oro', 'bbva_debito'] as AccountId[]) {
+  for (const id of ['amazon_chase', 'bbva_oro', 'bbva_debito', 'nafin_inversion'] as AccountId[]) {
     byAccount[id].netMxn = byAccount[id].grossMxn - byAccount[id].refundsMxn;
     byAccount[id].netUsd = byAccount[id].grossUsd - byAccount[id].refundsUsd;
   }

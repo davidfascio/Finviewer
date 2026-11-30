@@ -12,7 +12,7 @@
  *   de forma que `netSpend = grossSpend - refundsAndBonuses`.
  */
 
-export type AccountId = 'amazon_chase' | 'bbva_oro' | 'bbva_debito';
+export type AccountId = 'amazon_chase' | 'bbva_oro' | 'bbva_debito' | 'nafin_inversion';
 
 export type CurrencyCode = 'USD' | 'MXN';
 
@@ -33,7 +33,10 @@ export type TransactionType =
   | 'deposit'
   | 'withdrawal'
   | 'interbank_charge'
-  | 'investment';
+  | 'investment'
+  | 'yield'
+  | 'investment_interest'
+  | 'tax_withholding';
 
 export type PurchaseChannel = 'online' | 'physical' | 'subscription' | 'other';
 
@@ -42,7 +45,7 @@ export type FxRateSource = 'statement_exchg_rate' | 'reference_config' | 'identi
 export interface AccountMetadata {
   id: AccountId;
   name: string;
-  institution: 'Chase' | 'BBVA';
+  institution: 'Chase' | 'BBVA' | 'NAFIN';
   maskedNumber: string;
   nativeCurrency: CurrencyCode;
 }
@@ -183,6 +186,64 @@ export interface MsiActivePlanSummary {
   lastSeenMonth: CalendarMonth;
 }
 
+export interface InvestmentPosition {
+  issuer: string;
+  series: string;
+  titles: number;
+  marketPrice: number;
+  valuationMxn: number;
+  allocationPct: number;
+  weightedPrice?: number;
+  costBasisMxn?: number;
+  unrealizedGainMxn?: number;
+  weightedRatePct?: number;
+  daysToMaturity?: number;
+}
+
+export interface InvestmentMonthlySummary {
+  accountId: 'nafin_inversion';
+  calendarMonth: CalendarMonth;
+  periodStart: IsoDateString;
+  periodEnd: IsoDateString;
+  daysInPeriod: number;
+  currency: CurrencyCode;
+  contractClabe?: string;
+  openingBalanceMxn: number;
+  openingPortfolioMxn: number;
+  openingCashMxn: number;
+  closingBalanceMxn: number;
+  closingPortfolioMxn: number;
+  closingCashMxn: number;
+  /** Aportaciones desde cuenta bancaria (BBVA Débito -> NAFIN). */
+  depositsMxn: number;
+  /** Retiros hacia cuenta bancaria (NAFIN -> BBVA Débito). */
+  withdrawalsMxn: number;
+  /** Capital neto ingresado/retirado en el mes (`depositsMxn - withdrawalsMxn`). */
+  netDepositsMxn?: number;
+  /** ISR retenido en el período (magnitud positiva). */
+  isrWithheldMxn: number;
+  /** Intereses cobrados en el período (flujo fiscal al vencer CETES / cupones). */
+  interestsMxn: number;
+  /** Rendimiento BONDDIA del período. */
+  bonddiaYieldMxn: number;
+  /** Rendimiento ENERFIN del período. */
+  enerfinYieldMxn: number;
+  /** Resultado por venta anticipada gubernamental del período. */
+  earlySaleResultMxn: number;
+  /** Ganancia bruta generada en el mes antes de ISR (`netPortfolioGainMxn + isrWithheldMxn`). */
+  grossMonthlyGainMxn?: number;
+  /** Devengado generado exclusivamente en el mes por CETES/otros instrumentos (`grossMonthlyGainMxn - bonddia - enerfin`). */
+  cetesMonthlyGainMxn?: number;
+  /** Ganancia neta total de cartera del mes: `(closing - opening) - (deposits - withdrawals)`. */
+  netPortfolioGainMxn: number;
+  /** Rendimiento porcentual bruto reportado en página 3 (ej. 0.56). */
+  periodReturnPct?: number;
+  /** Rendimiento porcentual neto reportado en página 3 (ej. 0.45). */
+  netPeriodReturnPct?: number;
+  positions?: InvestmentPosition[];
+  sourceFile?: string;
+}
+
 export interface ConsolidatedFinanceDataset {
   schemaVersion: string;
   /** Marca de tiempo ISO-8601 de generación del JSON consolidado. */
@@ -194,6 +255,8 @@ export interface ConsolidatedFinanceDataset {
   transactions: NormalizedTransaction[];
   monthlySummaries: MonthlySummary[];
   activeMsiPlans: MsiActivePlanSummary[];
+  /** Resúmenes mensuales de cuentas de inversión (NAFIN / CETESDirecto). */
+  investmentSummaries?: InvestmentMonthlySummary[];
 }
 
 /* -------------------------------------------------------------------------- */

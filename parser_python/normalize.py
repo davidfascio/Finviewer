@@ -33,7 +33,7 @@ REPO_ROOT = Path(__file__).resolve().parent.parent
 DEFAULT_CATEGORIES_PATH = REPO_ROOT / "config" / "categories.json"
 DEFAULT_FX_CONFIG_PATH = REPO_ROOT / "config" / "fx_config.json"
 
-AccountId = Literal["amazon_chase", "bbva_oro", "bbva_debito"]
+AccountId = Literal["amazon_chase", "bbva_oro", "bbva_debito", "nafin_inversion"]
 CurrencyCode = Literal["USD", "MXN"]
 TransactionType = Literal[
     "charge",
@@ -47,6 +47,9 @@ TransactionType = Literal[
     "withdrawal",
     "interbank_charge",
     "investment",
+    "yield",
+    "investment_interest",
+    "tax_withholding",
 ]
 PurchaseChannel = Literal["online", "physical", "subscription", "other"]
 FxRateSource = Literal["statement_exchg_rate", "reference_config", "identity"]
@@ -408,6 +411,18 @@ def classify_transaction_type(
     desc_upper = _normalize_text(raw.description_raw)
     type_rules = categories_config.get("transactionTypeRules", {})
 
+    if raw.account_id == "nafin_inversion":
+        if raw.amount_native > 0 and (
+            "RETENCION ISR" in desc_upper
+            or "RETENCIÓN ISR" in desc_upper
+            or "ISR RETENIDO" in desc_upper
+        ):
+            return "tax_withholding", False
+        if raw.amount_native < 0:
+            if "INTERESES" in desc_upper:
+                return "investment_interest", False
+            return "yield", False
+
     if _matches_any_pattern(desc_upper, type_rules.get("paymentPatterns", [])):
         return "payment", True
 
@@ -746,6 +761,7 @@ def build_monthly_summaries(
             "amazon_chase": _GrossNetAccumulator(),
             "bbva_oro": _GrossNetAccumulator(),
             "bbva_debito": _GrossNetAccumulator(),
+            "nafin_inversion": _GrossNetAccumulator(),
         }
         by_category: dict[str, _GrossNetAccumulator] = defaultdict(_GrossNetAccumulator)
         by_subcategory: dict[tuple[str, str], _GrossNetAccumulator] = defaultdict(
@@ -905,11 +921,24 @@ def build_active_msi_plans(
     return active_plans
 
 
+def deduplicate_investment_summaries(
+    summaries: Iterable[dict[str, Any]],
+) -> list[dict[str, Any]]:
+    """Deduplica resúmenes mensuales de inversión por `(accountId, calendarMonth)`."""
+    by_key: dict[tuple[str, str], dict[str, Any]] = {}
+    for item in summaries:
+        key = (str(item.get("accountId", "nafin_inversion")), str(item.get("calendarMonth", "")))
+        if key[1]:
+            by_key[key] = item
+    return sorted(by_key.values(), key=lambda s: (s["calendarMonth"], s["accountId"]))
+
+
 def consolidate_dataset(
     raw_transactions: Iterable[RawTransaction],
     categories_path: Path = DEFAULT_CATEGORIES_PATH,
     fx_config_path: Path | None = DEFAULT_FX_CONFIG_PATH,
     base_currency: CurrencyCode = "MXN",
+    investment_summaries: Iterable[dict[str, Any]] = (),
 ) -> dict[str, Any]:
     """Ejecuta el pipeline completo y devuelve el payload `ConsolidatedFinanceDataset`."""
     categories_config = load_categories_config(categories_path)
@@ -920,8 +949,9 @@ def consolidate_dataset(
         for raw in raw_transactions
     ]
     deduped = reconcile_debit_card_payments(deduplicate_transactions(normalized))
+    deduped_investments = deduplicate_investment_summaries(investment_summaries)
 
-    return {
+    payload: dict[str, Any] = {
         "schemaVersion": SCHEMA_VERSION,
         "generatedAt": datetime.now(timezone.utc).isoformat(),
         "referenceFxRateMxnPerUsd": round(reference_fx_rate, 4),
@@ -931,6 +961,9 @@ def consolidate_dataset(
         "monthlySummaries": build_monthly_summaries(deduped),
         "activeMsiPlans": build_active_msi_plans(deduped, reference_fx_rate),
     }
+    if deduped_investments:
+        payload["investmentSummaries"] = deduped_investments
+    return payload
 
 
 def load_raw_transactions_from_json(paths: Iterable[Path]) -> list[RawTransaction]:
@@ -942,6 +975,19 @@ def load_raw_transactions_from_json(paths: Iterable[Path]) -> list[RawTransactio
         items = payload if isinstance(payload, list) else payload.get("transactions", [])
         records.extend(RawTransaction.from_dict(item) for item in items)
     return records
+
+
+def load_investment_summaries_from_json(paths: Iterable[Path]) -> list[dict[str, Any]]:
+    """Carga resúmenes mensuales de inversión presentes en archivos JSON intermedios."""
+    summaries: list[dict[str, Any]] = []
+    for path in paths:
+        with path.open("r", encoding="utf-8") as fh:
+            payload = json.load(fh)
+        if isinstance(payload, dict):
+            items = payload.get("investment_summaries") or payload.get("investmentSummaries") or []
+            if isinstance(items, list):
+                summaries.extend(items)
+    return summaries
 
 
 def parse_args() -> argparse.Namespace:
@@ -985,11 +1031,13 @@ def parse_args() -> argparse.Namespace:
 def main() -> None:
     args = parse_args()
     raw_transactions = load_raw_transactions_from_json(args.input)
+    investment_summaries = load_investment_summaries_from_json(args.input)
     dataset = consolidate_dataset(
         raw_transactions=raw_transactions,
         categories_path=args.categories,
         fx_config_path=args.fx_config,
         base_currency=args.base_currency,
+        investment_summaries=investment_summaries,
     )
     args.output.parent.mkdir(parents=True, exist_ok=True)
     with args.output.open("w", encoding="utf-8") as fh:

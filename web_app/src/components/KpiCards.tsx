@@ -59,13 +59,19 @@ export function KpiCards({
   const msiCarried = pickCurrencyValue(msiInstallmentsMxn, msiInstallmentsUsd, currency);
 
   const debitMetric = byAccount.bbva_debito;
+  const nafinMetric = byAccount.nafin_inversion;
   const hasDebit = debitMetric.count > 0 || accountFilter === 'bbva_debito';
+  const hasNafin = nafinMetric.count > 0 || accountFilter === 'nafin_inversion';
   const hasCredit = byAccount.amazon_chase.count > 0 || byAccount.bbva_oro.count > 0;
-  const isDebitOnly = accountFilter === 'bbva_debito' || (hasDebit && !hasCredit);
+  const isDebitOnly = accountFilter === 'bbva_debito' || (hasDebit && !hasCredit && !hasNafin);
+  const isNafinOnly = accountFilter === 'nafin_inversion' || (hasNafin && !hasCredit && !hasDebit);
 
   const debitGross = pickCurrencyValue(debitMetric.grossMxn, debitMetric.grossUsd, currency);
   const debitRefunds = pickCurrencyValue(debitMetric.refundsMxn, debitMetric.refundsUsd, currency);
   const debitNet = pickCurrencyValue(debitMetric.netMxn, debitMetric.netUsd, currency);
+  const nafinIsr = pickCurrencyValue(nafinMetric.grossMxn, nafinMetric.grossUsd, currency);
+  const nafinEarned = pickCurrencyValue(nafinMetric.refundsMxn, nafinMetric.refundsUsd, currency);
+  const nafinNet = nafinEarned - nafinIsr;
 
   const totalMsiRemaining = activeMsiPlans.reduce(
     (sum, plan) =>
@@ -104,29 +110,45 @@ export function KpiCards({
         <article className="card kpi-card kpi-card--accent">
           <div className="kpi-card__header">
             <span className="kpi-card__label">
-              {isDebitOnly ? `Flujo Neto (${periodLabel})` : `Gasto Neto (${periodLabel})`}
+              {isNafinOnly
+                ? `Flujo Neto Inversión (${periodLabel})`
+                : isDebitOnly
+                  ? `Flujo Neto (${periodLabel})`
+                  : `Gasto Neto (${periodLabel})`}
             </span>
             <span className="pill pill--neutral">{spendTransactionCount} mov.</span>
           </div>
           <div className="kpi-card__value tabular-nums">{formatMoney(net, currency)}</div>
           <p className="kpi-card__sub">
-            {isDebitOnly
-              ? 'Retiros/Cargos menos Depósitos/Abonos (excl. pagos TDC)'
-              : 'Bruto menos reembolsos/bonificaciones · sin bolsas de cuadre'}
+            {isNafinOnly
+              ? 'Retenciones ISR menos rendimientos e intereses cobrados'
+              : isDebitOnly
+                ? 'Retiros/Cargos menos Depósitos/Abonos (excl. pagos TDC)'
+                : 'Bruto menos reembolsos/bonificaciones · sin bolsas de cuadre'}
           </p>
         </article>
 
         <article className="card kpi-card">
           <div className="kpi-card__header">
             <span className="kpi-card__label">
-              {isDebitOnly ? 'Retiros / Cargos' : 'Gasto Bruto'}
+              {isNafinOnly
+                ? 'Retenciones ISR'
+                : isDebitOnly
+                  ? 'Retiros / Cargos'
+                  : 'Gasto Bruto'}
             </span>
             <span className="kpi-card__tag">
-              {isDebitOnly ? 'Salidas del periodo' : 'Cargos del periodo'}
+              {isNafinOnly
+                ? 'Impuestos retenidos'
+                : isDebitOnly
+                  ? 'Salidas del periodo'
+                  : 'Cargos del periodo'}
             </span>
           </div>
           <div className="kpi-card__value tabular-nums">{formatMoney(gross, currency)}</div>
-          {isDebitOnly ? (
+          {isNafinOnly ? (
+            <p className="kpi-card__sub">Retenciones de ISR aplicadas en el periodo</p>
+          ) : isDebitOnly ? (
             <p className="kpi-card__sub">
               Retiros ATM, SPEI enviados, terceros y comisiones
             </p>
@@ -145,7 +167,11 @@ export function KpiCards({
         <article className="card kpi-card">
           <div className="kpi-card__header">
             <span className="kpi-card__label">
-              {isDebitOnly ? 'Depósitos / Abonos' : 'Reembolsos y Bonificaciones'}
+              {isNafinOnly
+                ? 'Rendimientos e Intereses'
+                : isDebitOnly
+                  ? 'Depósitos / Abonos'
+                  : 'Reembolsos y Bonificaciones'}
             </span>
             <span className="pill pill--positive">Trazables</span>
           </div>
@@ -153,9 +179,11 @@ export function KpiCards({
             {refunds > 0 ? `-${formatMoney(refunds, currency)}` : formatMoney(0, currency)}
           </div>
           <p className="kpi-card__sub">
-            {isDebitOnly
-              ? 'Nómina, SPEI recibidos y otros abonos a cuenta'
-              : 'Devoluciones, créditos y promociones (ej. Hot Sale BBVA)'}
+            {isNafinOnly
+              ? 'Rendimiento BONDDIA/ENERFIN e intereses CETES cobrados'
+              : isDebitOnly
+                ? 'Nómina, SPEI recibidos y otros abonos a cuenta'
+                : 'Devoluciones, créditos y promociones (ej. Hot Sale BBVA)'}
           </p>
         </article>
 
@@ -246,6 +274,33 @@ export function KpiCards({
             </span>
             <span>
               Flujo neto: <strong>{formatMoney(debitNet, currency)}</strong>
+            </span>
+          </div>
+        </div>
+      )}
+      {hasNafin && (
+        <div className="card accounts-strip accounts-strip--debit">
+          <div className="accounts-strip__item">
+            <div className="accounts-strip__title">
+              <span className="dot dot--nafin" />
+              <strong>{accounts.nafin_inversion?.name ?? 'Inversión NAFIN (CETESDirecto)'}</strong>
+              <span className="muted">
+                {accounts.nafin_inversion?.maskedNumber ?? 'CLABE ...3951'} · MXN ·{' '}
+                {nafinMetric.count} mov.
+              </span>
+            </div>
+          </div>
+          <div className="accounts-strip__debit-metrics tabular-nums">
+            <span>
+              Rend. + Intereses:{' '}
+              <strong className="text-positive">+{formatMoney(nafinEarned, currency)}</strong>
+            </span>
+            <span>
+              Retenciones ISR: <strong>-{formatMoney(nafinIsr, currency)}</strong>
+            </span>
+            <span>
+              Neto cobrado:{' '}
+              <strong className="text-positive">+{formatMoney(nafinNet, currency)}</strong>
             </span>
           </div>
         </div>

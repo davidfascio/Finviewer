@@ -30,6 +30,7 @@ Finviewer/
 │   ├── parse_chase.py           # Extractor PDF/TXT para Amazon Chase (USD)
 │   ├── parse_bbva.py            # Extractor PDF/TXT + tabla MSI para Tarjeta Oro BBVA (MXN)
 │   ├── parse_bbva_debit.py      # Extractor PDF/TXT para Cuenta Débito BBVA (Depósitos/Abonos y Retiros/Cargos)
+│   ├── parse_nafin.py           # Extractor PDF/TXT para Inversión NAFIN / CETESDirecto (Saldo, Rendimientos, Intereses, ISR)
 │   ├── normalize.py             # Normalizador, deduplicador y consolidador a JSON
 │   └── export_excel.py          # Exportador multi-hoja a .xlsx (openpyxl o OpenXML nativo)
 ├── drive_sync/
@@ -38,7 +39,8 @@ Finviewer/
 │   ├── raw_pdfs/
 │   │   ├── chase/Credit/
 │   │   ├── bbva/Credit/
-│   │   └── bbva/Debit/
+│   │   ├── bbva/Debit/
+│   │   └── nafin/invest/
 │   └── processed/
 └── web_app/                     # Dashboard React + TypeScript + Vite (100% client-side)
     ├── index.html

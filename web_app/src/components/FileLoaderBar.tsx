@@ -2,17 +2,22 @@ import { useRef, useState } from 'react';
 import type { ChangeEvent, DragEvent } from 'react';
 import { parseAndMergeUploadedFiles } from '../parsers/parseFiles';
 import type { RawTransaction } from '../parsers/types';
-import type { ConsolidatedFinanceDataset } from '../types/finanzas';
+import type {
+  ConsolidatedFinanceDataset,
+  InvestmentMonthlySummary,
+} from '../types/finanzas';
 
 interface FileLoaderBarProps {
   dataset: ConsolidatedFinanceDataset | null;
   existingRawTransactions: RawTransaction[];
+  existingInvestmentSummaries: InvestmentMonthlySummary[];
   loadedFileNames: string[];
   errorMessage: string | null;
   warnings: string[];
   onFilesMerged: (
     dataset: ConsolidatedFinanceDataset,
     mergedRaw: RawTransaction[],
+    mergedInvestments: InvestmentMonthlySummary[],
     addedFileNames: string[],
     warnings: string[],
   ) => void;
@@ -23,6 +28,7 @@ interface FileLoaderBarProps {
 export function FileLoaderBar({
   dataset,
   existingRawTransactions,
+  existingInvestmentSummaries,
   loadedFileNames,
   errorMessage,
   warnings,
@@ -49,10 +55,15 @@ export function FileLoaderBar({
     );
 
     try {
-      const result = await parseAndMergeUploadedFiles(files, existingRawTransactions);
+      const result = await parseAndMergeUploadedFiles(
+        files,
+        existingRawTransactions,
+        existingInvestmentSummaries,
+      );
       onFilesMerged(
         result.dataset,
         result.rawTransactions,
+        result.investmentSummaries,
         result.addedFileNames,
         result.warnings,
       );
@@ -155,9 +166,10 @@ export function FileLoaderBar({
           )}
         </div>
         <p className="loader-bar__hint">
-          Arrastra o selecciona uno o varios <code>.pdf</code> (Chase / BBVA Crédito y Débito) o{' '}
-          <code>.json</code> para ir agregándolos al consolidado actual sin perder los anteriores
-          (se deduplican automáticamente). Usa <strong>Limpiar datos</strong> para empezar de cero.
+          Arrastra o selecciona uno o varios <code>.pdf</code> (Chase / BBVA Crédito y Débito /
+          NAFIN Inversión) o <code>.json</code> para ir agregándolos al consolidado actual sin
+          perder los anteriores (se deduplican automáticamente). Usa <strong>Limpiar datos</strong>{' '}
+          para empezar de cero.
         </p>
         {errorMessage && <p className="loader-bar__error">{errorMessage}</p>}
         {warnings.length > 0 && (

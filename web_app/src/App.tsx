@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { CategoryBreakdownPanel } from './components/CategoryBreakdownPanel';
 import { FileLoaderBar } from './components/FileLoaderBar';
+import { InvestmentPanel } from './components/InvestmentPanel';
 import { KpiCards } from './components/KpiCards';
 import { MonthlyTrendChart } from './components/MonthlyTrendChart';
 import type { MonthlyChartDatum } from './components/MonthlyTrendChart';
@@ -12,6 +13,7 @@ import type {
   AccountId,
   ConsolidatedFinanceDataset,
   CurrencyCode,
+  InvestmentMonthlySummary,
   MsiActivePlanSummary,
   NormalizedTransaction,
 } from './types/finanzas';
@@ -114,6 +116,7 @@ export function App() {
   const [theme, setTheme] = useState<ThemeMode>(getInitialTheme);
   const [dataset, setDataset] = useState<ConsolidatedFinanceDataset | null>(null);
   const [rawTransactions, setRawTransactions] = useState<RawTransaction[]>([]);
+  const [investmentSummaries, setInvestmentSummaries] = useState<InvestmentMonthlySummary[]>([]);
   const [loadedFileNames, setLoadedFileNames] = useState<string[]>([]);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [loadWarnings, setLoadWarnings] = useState<string[]>([]);
@@ -142,6 +145,9 @@ export function App() {
     const months = new Set<string>();
     for (const tx of dataset.transactions) {
       months.add(tx.calendarMonth);
+    }
+    for (const inv of dataset.investmentSummaries ?? []) {
+      months.add(inv.calendarMonth);
     }
     return Array.from(months).sort();
   }, [dataset]);
@@ -201,6 +207,22 @@ export function App() {
         };
       });
   }, [periodTransactions, currency]);
+
+  const filteredInvestments = useMemo(() => {
+    const all = dataset?.investmentSummaries ?? [];
+    if (all.length === 0) {
+      return [];
+    }
+    if (accountFilter !== 'ALL' && accountFilter !== 'nafin_inversion') {
+      return [];
+    }
+    if (!effectiveStart || !effectiveEnd) {
+      return all;
+    }
+    return all.filter(
+      (item) => item.calendarMonth >= effectiveStart && item.calendarMonth <= effectiveEnd,
+    );
+  }, [dataset, accountFilter, effectiveStart, effectiveEnd]);
 
   const filteredMsiPlans = useMemo(() => {
     if (!dataset) {
@@ -263,6 +285,7 @@ export function App() {
   const handleCleanup = () => {
     setDataset(null);
     setRawTransactions([]);
+    setInvestmentSummaries([]);
     setLoadedFileNames([]);
     setLoadError(null);
     setLoadWarnings([]);
@@ -277,14 +300,20 @@ export function App() {
   const handleFilesMerged = (
     nextDataset: ConsolidatedFinanceDataset,
     mergedRaw: RawTransaction[],
+    mergedInvestments: InvestmentMonthlySummary[],
     addedFileNames: string[],
     warnings: string[],
   ) => {
-    const months = Array.from(new Set(nextDataset.transactions.map((t) => t.calendarMonth))).sort();
+    const monthSet = new Set<string>(nextDataset.transactions.map((t) => t.calendarMonth));
+    for (const inv of nextDataset.investmentSummaries ?? []) {
+      monthSet.add(inv.calendarMonth);
+    }
+    const months = Array.from(monthSet).sort();
     const hadPreviousData = dataset !== null;
 
     setDataset(nextDataset);
     setRawTransactions(mergedRaw);
+    setInvestmentSummaries(mergedInvestments);
     setLoadedFileNames((prev) => Array.from(new Set([...prev, ...addedFileNames])));
     setLoadError(null);
     setLoadWarnings(warnings);
@@ -329,7 +358,7 @@ export function App() {
           </div>
           <div>
             <h1>Finviewer</h1>
-            <p>Consolidador financiero personal · Amazon Chase + BBVA Oro + BBVA Débito</p>
+            <p>Consolidador financiero personal · Chase + BBVA Oro/Débito + Inversión NAFIN</p>
           </div>
         </div>
 
@@ -383,6 +412,7 @@ export function App() {
             <option value="amazon_chase">Amazon Chase (USD)</option>
             <option value="bbva_oro">Tarjeta Oro BBVA (MXN)</option>
             <option value="bbva_debito">Cuenta Débito BBVA (MXN)</option>
+            <option value="nafin_inversion">Inversión NAFIN (MXN)</option>
           </select>
 
           <div className="month-range" role="group" aria-label="Rango de meses a desplegar">
@@ -442,6 +472,7 @@ export function App() {
         <FileLoaderBar
           dataset={dataset}
           existingRawTransactions={rawTransactions}
+          existingInvestmentSummaries={investmentSummaries}
           loadedFileNames={loadedFileNames}
           errorMessage={loadError}
           warnings={loadWarnings}
@@ -472,6 +503,17 @@ export function App() {
               activeMsiPlans={filteredMsiPlans}
               referenceFxRate={dataset.referenceFxRateMxnPerUsd}
             />
+
+            {filteredInvestments.length > 0 && (
+              <InvestmentPanel
+                summaries={filteredInvestments}
+                currency={currency}
+                referenceFxRate={dataset.referenceFxRateMxnPerUsd}
+                rangeLabel={periodLabel}
+                isFullRange={isFullRange}
+                onSelectMonth={handleChartMonthClick}
+              />
+            )}
 
             <MonthlyTrendChart
               data={monthlyChartData}
@@ -530,9 +572,9 @@ export function App() {
             <p>
               No hay gastos de ejemplo precargados. Sube directamente uno o varios archivos{' '}
               <code>.pdf</code> de <strong>Amazon Chase</strong>,{' '}
-              <strong>Tarjeta Oro BBVA</strong> y/o <strong>Cuenta Débito BBVA</strong>, o un{' '}
-              <code>consolidado.json</code> usando el botón superior o arrastrándolos a la zona de
-              carga.
+              <strong>Tarjeta Oro BBVA</strong>, <strong>Cuenta Débito BBVA</strong> y/o{' '}
+              <strong>Inversión NAFIN (CETESDirecto)</strong>, o un <code>consolidado.json</code>{' '}
+              usando el botón superior o arrastrándolos a la zona de carga.
             </p>
             <div className="empty-dashboard__steps">
               <div>

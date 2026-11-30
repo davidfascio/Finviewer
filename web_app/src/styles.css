@@ -22,6 +22,8 @@
   --chase: #2563eb;
   --bbva: #0f766e;
   --bbva-debit: #7c3aed;
+  --nafin: #0284c7;
+  --tax: #e11d48;
   --svg-grid: #e2e8f0;
   --svg-highlight-fill: #eff6ff;
   --svg-highlight-stroke: #93c5fd;
@@ -55,6 +57,8 @@
   --chase: #60a5fa;
   --bbva: #2dd4bf;
   --bbva-debit: #a78bfa;
+  --nafin: #38bdf8;
+  --tax: #fb7185;
   --svg-grid: #263245;
   --svg-highlight-fill: rgba(59, 130, 246, 0.14);
   --svg-highlight-stroke: #60a5fa;
@@ -447,6 +451,11 @@ code {
   color: #6d28d9;
 }
 
+.pill--nafin {
+  background: #e0f2fe;
+  color: #0369a1;
+}
+
 .pill--debit-out {
   background: #ffedd5;
   color: #c2410c;
@@ -624,6 +633,10 @@ code {
   background: var(--bbva-debit);
 }
 
+.dot--nafin {
+  background: var(--nafin);
+}
+
 .accounts-strip--debit {
   display: flex;
   flex-wrap: wrap;
@@ -723,6 +736,14 @@ code {
   background: #14b8a6;
 }
 
+.swatch--nafin {
+  background: #0284c7;
+}
+
+.swatch--isr {
+  background: #e11d48;
+}
+
 .chart-scroll {
   overflow-x: auto;
   padding-bottom: 0.25rem;
@@ -777,6 +798,14 @@ code {
   fill: #14b8a6;
 }
 
+.trend-svg__bar-nafin {
+  fill: #0284c7;
+}
+
+.trend-svg__bar-isr {
+  fill: #e11d48;
+}
+
 .trend-svg__value {
   font-size: 10px;
   font-weight: 600;
@@ -785,6 +814,10 @@ code {
 
 .trend-svg__value--negative {
   fill: var(--positive);
+}
+
+.trend-svg__value--tax {
+  fill: var(--tax);
 }
 
 .trend-svg__label {
@@ -971,8 +1004,45 @@ code {
   border-top: 1px dashed var(--border);
 }
 
+.pie-header-actions {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+}
+
+.pie-empty-ring {
+  fill: none;
+  stroke: var(--track-bg);
+  stroke-width: 34;
+  stroke-dasharray: 6 6;
+}
+
+.pie-legend__item {
+  display: flex;
+  align-items: stretch;
+  gap: 0.35rem;
+}
+
+.pie-legend__toggle {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0 0.25rem;
+  cursor: pointer;
+  flex-shrink: 0;
+}
+
+.pie-legend__toggle input[type='checkbox'] {
+  width: 15px;
+  height: 15px;
+  accent-color: var(--primary);
+  cursor: pointer;
+  margin: 0;
+}
+
 .pie-legend__row {
-  width: 100%;
+  flex: 1;
+  min-width: 0;
   border: 1px solid var(--border);
   background: var(--surface-subtle);
   border-radius: 10px;
@@ -985,6 +1055,15 @@ code {
   color: inherit;
   text-align: left;
   font-size: 0.83rem;
+}
+
+.pie-legend__row--hidden {
+  opacity: 0.48;
+  border-style: dashed;
+}
+
+.pie-legend__row--hidden .pie-legend__titles strong {
+  text-decoration: line-through;
 }
 
 .pie-legend__row:hover {
@@ -1359,9 +1438,105 @@ code {
   color: #5eead4;
 }
 
+/* Investment NAFIN panel */
+.inv-panel__body {
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+}
+
+.inv-kpi-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 0.85rem;
+}
+
+.inv-kpi-card {
+  background: var(--surface-subtle);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  padding: 0.9rem 1rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+}
+
+.inv-kpi-card--accent {
+  border-top: 3px solid var(--nafin);
+}
+
+.inv-kpi-card--positive {
+  border-top: 3px solid var(--positive);
+}
+
+.inv-kpi-card__value {
+  font-size: 1.32rem;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+}
+
+.inv-kpi-card__value--tax,
+.text-tax {
+  color: var(--tax);
+}
+
+.inv-chart-header {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: 0.5rem 1rem;
+}
+
+.inv-chart-header__left {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem 0.75rem;
+}
+
+.inv-chart-header__title {
+  font-size: 0.86rem;
+  font-weight: 600;
+  color: var(--text);
+}
+
+.segmented--sm .segmented__btn {
+  padding: 0.22rem 0.55rem;
+  font-size: 0.74rem;
+}
+
+.inv-positions-block {
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  padding: 0.75rem 0.85rem;
+  background: var(--surface-subtle);
+}
+
+.inv-positions-block__header {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 0.35rem 0.75rem;
+  font-size: 0.84rem;
+  margin-bottom: 0.35rem;
+}
+
+.inv-table tfoot td {
+  background: var(--surface-subtle);
+  border-top: 2px solid var(--border-strong);
+  border-bottom: none;
+}
+
 [data-theme='dark'] .pill--bbva-debit {
   background: rgba(139, 92, 246, 0.24);
   color: #c4b5fd;
+}
+
+[data-theme='dark'] .pill--nafin {
+  background: rgba(14, 165, 233, 0.22);
+  color: #7dd3fc;
 }
 
 [data-theme='dark'] .pill--debit-out {
@@ -1417,7 +1592,8 @@ code {
 
 /* Responsive */
 @media (max-width: 1024px) {
-  .kpi-grid {
+  .kpi-grid,
+  .inv-kpi-grid {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 
@@ -1454,7 +1630,8 @@ code {
     padding: 0.9rem 0.75rem 2.5rem;
   }
 
-  .kpi-grid {
+  .kpi-grid,
+  .inv-kpi-grid {
     grid-template-columns: 1fr;
   }
 

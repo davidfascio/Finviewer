@@ -48,6 +48,9 @@ TX_TYPE_LABELS = {
     "withdrawal": "Retiro / Cargo",
     "interbank_charge": "Cargo interbancario",
     "investment": "Inversión (No gasto)",
+    "yield": "Rendimiento",
+    "investment_interest": "Intereses ganados",
+    "tax_withholding": "Retención ISR",
 }
 
 
@@ -89,6 +92,8 @@ def build_workbook_tables(
             return "Amazon Chase"
         if acc_id == "bbva_debito":
             return "Cuenta Débito BBVA"
+        if acc_id == "nafin_inversion":
+            return "Inversión NAFIN (CETESDirecto)"
         return "Tarjeta Oro BBVA"
 
     # ------------------------------------------------------------------
@@ -444,7 +449,7 @@ def build_workbook_tables(
             ]
         )
 
-    return {
+    tables: dict[str, tuple[list[str], list[list[Any]], set[int]]] = {
         "Resumen_Mensual": (resumen_headers, resumen_rows, {1, 2, 3, 4, 5, 6, 7, 8, 9}),
         "Por_Subcategoria": (sub_headers, sub_rows, {3, 4, 5, 7}),
         "Subcategoria_vs_Mes": (
@@ -455,6 +460,78 @@ def build_workbook_tables(
         "Planes_MSI_Activos": (msi_headers, msi_rows, {8, 9, 10, 11}),
         "Movimientos": (tx_headers, tx_rows, {12, 13, 14}),
     }
+
+    investment_summaries: list[dict[str, Any]] = dataset.get("investmentSummaries") or []
+    if investment_summaries:
+        inv_headers = [
+            "Mes",
+            "Saldo Inicial (MXN)",
+            "Aportaciones (MXN)",
+            "Retiros (MXN)",
+            "Rendimiento BONDDIA (MXN)",
+            "Rendimiento ENERFIN (MXN)",
+            "Intereses (MXN)",
+            "Retención ISR (MXN)",
+            "Neto Cobrado (MXN)",
+            "Rend. Neto %",
+            "Saldo Final (MXN)",
+        ]
+        inv_rows: list[list[Any]] = []
+        tot_dep = tot_wdr = tot_rb = tot_re = tot_int = tot_isr = tot_net = 0.0
+        for s in sorted(investment_summaries, key=lambda item: item["calendarMonth"]):
+            dep = float(s.get("depositsMxn", 0.0))
+            wdr = float(s.get("withdrawalsMxn", 0.0))
+            rb = float(s.get("bonddiaYieldMxn", 0.0))
+            re_ = float(s.get("enerfinYieldMxn", 0.0))
+            inter = float(s.get("interestsMxn", 0.0))
+            isr = float(s.get("isrWithheldMxn", 0.0))
+            net_cobrado = round(rb + re_ + inter - isr, 2)
+
+            tot_dep += dep
+            tot_wdr += wdr
+            tot_rb += rb
+            tot_re += re_
+            tot_int += inter
+            tot_isr += isr
+            tot_net += net_cobrado
+
+            inv_rows.append(
+                [
+                    s["calendarMonth"],
+                    round(float(s.get("openingBalanceMxn", 0.0)), 2),
+                    round(dep, 2),
+                    round(wdr, 2),
+                    round(rb, 2),
+                    round(re_, 2),
+                    round(inter, 2),
+                    round(isr, 2),
+                    net_cobrado,
+                    s.get("netPeriodReturnPct", ""),
+                    round(float(s.get("closingBalanceMxn", 0.0)), 2),
+                ]
+            )
+        inv_rows.append(
+            [
+                "TOTAL",
+                inv_rows[0][1] if inv_rows else 0.0,
+                round(tot_dep, 2),
+                round(tot_wdr, 2),
+                round(tot_rb, 2),
+                round(tot_re, 2),
+                round(tot_int, 2),
+                round(tot_isr, 2),
+                round(tot_net, 2),
+                "",
+                inv_rows[-1][10] if inv_rows else 0.0,
+            ]
+        )
+        tables["Inversiones_NAFIN"] = (
+            inv_headers,
+            inv_rows,
+            {1, 2, 3, 4, 5, 6, 7, 8, 10},
+        )
+
+    return tables
 
 
 def _export_with_openpyxl(

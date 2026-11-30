@@ -1,4 +1,4 @@
-import type { AccountId, CurrencyCode } from '../types/finanzas';
+import type { AccountId, CurrencyCode, InvestmentMonthlySummary } from '../types/finanzas';
 
 export interface RawTransaction {
   account_id: AccountId;
@@ -20,3 +20,5 @@ export interface RawTransaction {
   notes?: string | null;
   occurrence_index?: number;
 }
+
+export type RawInvestmentSummary = InvestmentMonthlySummary;

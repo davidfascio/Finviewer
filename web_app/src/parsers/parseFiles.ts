@@ -4,19 +4,32 @@
  * ir agregando archivos de forma incremental (deduplicando automáticamente).
  */
 
-import type { ConsolidatedFinanceDataset } from '../types/finanzas';
+import type { ConsolidatedFinanceDataset, InvestmentMonthlySummary } from '../types/finanzas';
 import { isValidConsolidatedDataset } from '../utils/format';
 import { consolidateRawTransactions } from './normalize';
 import { parseBbvaText } from './parseBbva';
 import { parseBbvaDebitDocument } from './parseBbvaDebit';
 import { parseChaseText } from './parseChase';
+import { parseNafinText } from './parseNafin';
 import { extractDocumentFromPdfBuffer } from './pdfTextExtractor';
 import type { RawTransaction } from './types';
 
-export type DetectedBank = 'amazon_chase' | 'bbva_oro' | 'bbva_debito' | 'unknown';
+export type DetectedBank =
+  | 'amazon_chase'
+  | 'bbva_oro'
+  | 'bbva_debito'
+  | 'nafin_inversion'
+  | 'unknown';
 
 export function detectStatementBank(text: string, fileName?: string): DetectedBank {
   const upper = text.toUpperCase();
+  const hasNafinMarkers =
+    upper.includes('CETESDIRECTO') ||
+    upper.includes('RESUMEN DEL PORTAFOLIO') ||
+    upper.includes('RENDIMIENTO BONDDIA') ||
+    upper.includes('POSICIÓN INICIAL DEL PERÍODO') ||
+    upper.includes('POSICION INICIAL DEL PERIODO') ||
+    (upper.includes('BONDDIA') && upper.includes('NAFIN'));
   const hasChaseMarkers =
     upper.includes('ACCOUNT ACTIVITY') ||
     upper.includes('OPENING/CLOSING DATE') ||
@@ -35,6 +48,9 @@ export function detectStatementBank(text: string, fileName?: string): DetectedBa
     (upper.includes('BBVA') && upper.includes('RETIROS / CARGOS'));
   const hasGenericBbva = upper.includes('BBVA');
 
+  if (hasNafinMarkers && !hasChaseMarkers && !hasBbvaCreditMarkers && !hasBbvaDebitMarkers) {
+    return 'nafin_inversion';
+  }
   if (hasBbvaDebitMarkers && !hasBbvaCreditMarkers && !hasChaseMarkers) {
     return 'bbva_debito';
   }
@@ -43,6 +59,9 @@ export function detectStatementBank(text: string, fileName?: string): DetectedBa
   }
   if (hasChaseMarkers && !hasGenericBbva && !hasBbvaCreditMarkers && !hasBbvaDebitMarkers) {
     return 'amazon_chase';
+  }
+  if (hasNafinMarkers) {
+    return 'nafin_inversion';
   }
   if (hasBbvaDebitMarkers && !hasBbvaCreditMarkers) {
     return 'bbva_debito';
@@ -55,6 +74,9 @@ export function detectStatementBank(text: string, fileName?: string): DetectedBa
   }
 
   const lowerName = (fileName ?? '').toLowerCase();
+  if (lowerName.includes('nafin') || lowerName.includes('cetes')) {
+    return 'nafin_inversion';
+  }
   if (lowerName.includes('debit') || lowerName.includes('debito') || lowerName.includes('nomina')) {
     return 'bbva_debito';
   }
@@ -141,9 +163,28 @@ export function datasetToRawTransactions(
   });
 }
 
+function extractInvestmentSummariesFromJson(value: unknown): InvestmentMonthlySummary[] {
+  if (!value || typeof value !== 'object') {
+    return [];
+  }
+  const obj = value as Record<string, unknown>;
+  const list = obj.investmentSummaries ?? obj.investment_summaries;
+  if (!Array.isArray(list)) {
+    return [];
+  }
+  return list.filter(
+    (item): item is InvestmentMonthlySummary =>
+      Boolean(item) &&
+      typeof item === 'object' &&
+      typeof (item as Record<string, unknown>).calendarMonth === 'string' &&
+      typeof (item as Record<string, unknown>).openingBalanceMxn === 'number',
+  );
+}
+
 export interface LoadFilesResult {
   dataset: ConsolidatedFinanceDataset;
   rawTransactions: RawTransaction[];
+  investmentSummaries: InvestmentMonthlySummary[];
   addedFileNames: string[];
   warnings: string[];
 }
@@ -151,6 +192,7 @@ export interface LoadFilesResult {
 export async function parseAndMergeUploadedFiles(
   files: File[],
   existingRaw: RawTransaction[] = [],
+  existingInvestments: InvestmentMonthlySummary[] = [],
 ): Promise<LoadFilesResult> {
   if (files.length === 0) {
     throw new Error('No se seleccionó ningún archivo.');
@@ -159,6 +201,7 @@ export async function parseAndMergeUploadedFiles(
   // Atajo solo cuando no había datos previos y el usuario sube un único JSON consolidado.
   if (
     existingRaw.length === 0 &&
+    existingInvestments.length === 0 &&
     files.length === 1 &&
     files[0].name.toLowerCase().endsWith('.json')
   ) {
@@ -174,16 +217,20 @@ export async function parseAndMergeUploadedFiles(
       return {
         dataset: parsed,
         rawTransactions: datasetToRawTransactions(parsed, files[0].name),
+        investmentSummaries: parsed.investmentSummaries ?? [],
         addedFileNames: [files[0].name],
         warnings: [],
       };
     }
 
     const rawList = isRawTransactionListPayload(parsed);
-    if (rawList) {
+    const invList = extractInvestmentSummariesFromJson(parsed);
+    if (rawList || invList.length > 0) {
+      const safeRaw = rawList ?? [];
       return {
-        dataset: consolidateRawTransactions(rawList),
-        rawTransactions: rawList,
+        dataset: consolidateRawTransactions(safeRaw, undefined, 'MXN', invList),
+        rawTransactions: safeRaw,
+        investmentSummaries: invList,
         addedFileNames: [files[0].name],
         warnings: [],
       };
@@ -195,6 +242,7 @@ export async function parseAndMergeUploadedFiles(
   }
 
   const incomingRaw: RawTransaction[] = [];
+  const incomingInvestments: InvestmentMonthlySummary[] = [];
   const addedFileNames: string[] = [];
   const warnings: string[] = [];
 
@@ -221,9 +269,17 @@ export async function parseAndMergeUploadedFiles(
         incomingRaw.push(...res.transactions);
         warnings.push(...res.warnings);
         addedFileNames.push(file.name);
+      } else if (bank === 'nafin_inversion') {
+        const res = parseNafinText(doc.text, file.name);
+        incomingRaw.push(...res.transactions);
+        if (res.investmentSummary) {
+          incomingInvestments.push(res.investmentSummary);
+        }
+        warnings.push(...res.warnings);
+        addedFileNames.push(file.name);
       } else {
         warnings.push(
-          `No se reconoció el banco en "${file.name}" (se omitió; se soportan estados de cuenta de Amazon Chase, BBVA Oro y BBVA Débito).`,
+          `No se reconoció el banco en "${file.name}" (se omitió; se soportan estados de cuenta de Amazon Chase, BBVA Oro, BBVA Débito y NAFIN Inversión).`,
         );
       }
       continue;
@@ -239,11 +295,20 @@ export async function parseAndMergeUploadedFiles(
         continue;
       }
       const rawList = isRawTransactionListPayload(parsed);
-      if (rawList) {
-        incomingRaw.push(...rawList);
+      const invList = extractInvestmentSummariesFromJson(parsed);
+      if (rawList || invList.length > 0) {
+        if (rawList) {
+          incomingRaw.push(...rawList);
+        }
+        if (invList.length > 0) {
+          incomingInvestments.push(...invList);
+        }
         addedFileNames.push(file.name);
       } else if (isValidConsolidatedDataset(parsed)) {
         incomingRaw.push(...datasetToRawTransactions(parsed, file.name));
+        if (parsed.investmentSummaries) {
+          incomingInvestments.push(...parsed.investmentSummaries);
+        }
         addedFileNames.push(file.name);
       } else {
         warnings.push(`"${file.name}" no tiene un formato JSON reconocido y se omitió.`);
@@ -254,18 +319,20 @@ export async function parseAndMergeUploadedFiles(
     warnings.push(`Formato no soportado en "${file.name}" (usa .pdf o .json).`);
   }
 
-  if (incomingRaw.length === 0) {
+  if (incomingRaw.length === 0 && incomingInvestments.length === 0) {
     throw new Error(
       warnings[0] ?? 'No se pudieron extraer movimientos de los archivos seleccionados.',
     );
   }
 
   const mergedRaw = [...existingRaw, ...incomingRaw];
-  const dataset = consolidateRawTransactions(mergedRaw);
+  const mergedInvestments = [...existingInvestments, ...incomingInvestments];
+  const dataset = consolidateRawTransactions(mergedRaw, undefined, 'MXN', mergedInvestments);
 
   return {
     dataset,
     rawTransactions: mergedRaw,
+    investmentSummaries: dataset.investmentSummaries ?? mergedInvestments,
     addedFileNames,
     warnings,
   };

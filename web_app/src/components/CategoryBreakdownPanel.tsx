@@ -106,6 +106,23 @@ export function CategoryBreakdownPanel({
   onSelectFilter,
 }: CategoryBreakdownPanelProps) {
   const [hovered, setHovered] = useState<HoveredSliceState | null>(null);
+  // Claves `${kind}::${slice.key}` ocultadas manualmente para dimensionar gastos fijos vs. eventuales.
+  const [hiddenSet, setHiddenSet] = useState<Set<string>>(() => new Set());
+
+  const makeHideId = (kind: PieKind, key: string) => `${kind}::${key}`;
+
+  const toggleHidden = (kind: PieKind, key: string) => {
+    const hideId = makeHideId(kind, key);
+    setHiddenSet((prev) => {
+      const next = new Set(prev);
+      if (next.has(hideId)) {
+        next.delete(hideId);
+      } else {
+        next.add(hideId);
+      }
+      return next;
+    });
+  };
 
   const allSlices = useMemo<SubcategorySlice[]>(() => {
     const flattened = categories.flatMap((cat) =>
@@ -148,19 +165,33 @@ export function CategoryBreakdownPanel({
     [allSlices],
   );
 
+  const visiblePositiveSlices = useMemo(
+    () => positiveSlices.filter((slice) => !hiddenSet.has(makeHideId('expense', slice.key))),
+    [positiveSlices, hiddenSet],
+  );
+
+  const visibleInflowSlices = useMemo(
+    () => inflowSlices.filter((slice) => !hiddenSet.has(makeHideId('inflow', slice.key))),
+    [inflowSlices, hiddenSet],
+  );
+
+  const hiddenExpenseCount = positiveSlices.length - visiblePositiveSlices.length;
+  const hiddenInflowCount = inflowSlices.length - visibleInflowSlices.length;
+  const totalHiddenCount = hiddenExpenseCount + hiddenInflowCount;
+
   const totalPositiveNet = useMemo(
-    () => positiveSlices.reduce((sum, slice) => sum + slice.net, 0),
-    [positiveSlices],
+    () => visiblePositiveSlices.reduce((sum, slice) => sum + slice.net, 0),
+    [visiblePositiveSlices],
   );
 
   const totalInflows = useMemo(
-    () => inflowSlices.reduce((sum, slice) => sum + slice.refunds, 0),
-    [inflowSlices],
+    () => visibleInflowSlices.reduce((sum, slice) => sum + slice.refunds, 0),
+    [visibleInflowSlices],
   );
 
   const expensePieGeometry = useMemo(() => {
     let cursorAngle = 0;
-    return positiveSlices.map((slice) => {
+    return visiblePositiveSlices.map((slice) => {
       const share = totalPositiveNet > 0 ? slice.net / totalPositiveNet : 0;
       const sweep = share * 360;
       const startAngle = cursorAngle;
@@ -173,11 +204,11 @@ export function CategoryBreakdownPanel({
         endAngle,
       };
     });
-  }, [positiveSlices, totalPositiveNet]);
+  }, [visiblePositiveSlices, totalPositiveNet]);
 
   const inflowPieGeometry = useMemo(() => {
     let cursorAngle = 0;
-    return inflowSlices.map((slice) => {
+    return visibleInflowSlices.map((slice) => {
       const share = totalInflows > 0 ? slice.refunds / totalInflows : 0;
       const sweep = share * 360;
       const startAngle = cursorAngle;
@@ -190,7 +221,7 @@ export function CategoryBreakdownPanel({
         endAngle,
       };
     });
-  }, [inflowSlices, totalInflows]);
+  }, [visibleInflowSlices, totalInflows]);
 
   const selectedPairKey =
     selectedCategoryId && selectedSubcategoryId
@@ -203,13 +234,13 @@ export function CategoryBreakdownPanel({
     hovered?.kind === 'inflow' ? hovered.key : selectedPairKey;
 
   const activeExpenseSlice = useMemo(
-    () => positiveSlices.find((item) => item.key === activeExpenseKey) ?? null,
-    [positiveSlices, activeExpenseKey],
+    () => visiblePositiveSlices.find((item) => item.key === activeExpenseKey) ?? null,
+    [visiblePositiveSlices, activeExpenseKey],
   );
 
   const activeInflowSlice = useMemo(
-    () => inflowSlices.find((item) => item.key === activeInflowKey) ?? null,
-    [inflowSlices, activeInflowKey],
+    () => visibleInflowSlices.find((item) => item.key === activeInflowKey) ?? null,
+    [visibleInflowSlices, activeInflowKey],
   );
 
   const hasExpenses = positiveSlices.length > 0;
@@ -229,20 +260,33 @@ export function CategoryBreakdownPanel({
           <h2>Desglose por subcategoría</h2>
           <p className="panel__subtitle">
             {hasTwoPies
-              ? 'Ingresos, abonos y reembolsos (izquierda) frente a cargos y gastos (derecha). Haz clic para filtrar movimientos.'
+              ? 'Ingresos/abonos (izquierda) y cargos/gastos (derecha). Desmarca casillas para ocultar rubros y recalcular el 100%.'
               : hasInflows && !hasExpenses
-                ? 'Distribución porcentual de abonos, ingresos y reembolsos por subcategoría. Haz clic para filtrar movimientos.'
-                : 'Distribución porcentual del gasto neto por subcategoría. Haz clic en una rebanada o rubro para filtrar movimientos.'}
+                ? 'Distribución porcentual de abonos, ingresos y reembolsos. Desmarca casillas para recalcular el pastel.'
+                : 'Desmarca casillas para ocultar gastos eventuales y dimensionar el % real de tus gastos fijos.'}
           </p>
         </div>
-        {selectedCategoryId && (
-          <button
-            type="button"
-            className="btn btn--ghost btn--sm"
-            onClick={() => onSelectFilter(null, null)}
-          >
-            Limpiar filtro
-          </button>
+        {(totalHiddenCount > 0 || selectedCategoryId) && (
+          <div className="pie-header-actions">
+            {totalHiddenCount > 0 && (
+              <button
+                type="button"
+                className="btn btn--ghost btn--sm"
+                onClick={() => setHiddenSet(new Set())}
+              >
+                Mostrar todas ({totalHiddenCount} {totalHiddenCount === 1 ? 'oculta' : 'ocultas'})
+              </button>
+            )}
+            {selectedCategoryId && (
+              <button
+                type="button"
+                className="btn btn--ghost btn--sm"
+                onClick={() => onSelectFilter(null, null)}
+              >
+                Limpiar filtro
+              </button>
+            )}
+          </div>
         )}
       </div>
 
@@ -264,35 +308,39 @@ export function CategoryBreakdownPanel({
                   role="img"
                   aria-label="Gráfica de pastel de ingresos, abonos y reembolsos por subcategoría"
                 >
-                  {inflowPieGeometry.map(({ slice, share, startAngle, endAngle }) => {
-                    const isSelected = selectedPairKey === slice.key;
-                    const isHovered = hovered?.kind === 'inflow' && hovered.key === slice.key;
-                    const outerR = isSelected || isHovered ? 104 : 98;
-                    const innerR = 58;
-                    const pathD = buildDonutArcPath(120, 120, outerR, innerR, startAngle, endAngle);
+                  {inflowPieGeometry.length === 0 ? (
+                    <circle cx="120" cy="120" r="78" className="pie-empty-ring" />
+                  ) : (
+                    inflowPieGeometry.map(({ slice, share, startAngle, endAngle }) => {
+                      const isSelected = selectedPairKey === slice.key;
+                      const isHovered = hovered?.kind === 'inflow' && hovered.key === slice.key;
+                      const outerR = isSelected || isHovered ? 104 : 98;
+                      const innerR = 58;
+                      const pathD = buildDonutArcPath(120, 120, outerR, innerR, startAngle, endAngle);
 
-                    return (
-                      <path
-                        key={slice.key}
-                        d={pathD}
-                        fill={slice.color}
-                        className={`pie-slice ${
-                          activeInflowKey &&
-                          activeInflowSlice &&
-                          activeInflowKey !== slice.key
-                            ? 'pie-slice--dimmed'
-                            : ''
-                        }`}
-                        onMouseEnter={() => setHovered({ kind: 'inflow', key: slice.key })}
-                        onMouseLeave={() => setHovered(null)}
-                        onClick={() => handleToggleSlice(slice)}
-                      >
-                        <title>
-                          {`${slice.label} (${slice.categoryLabel})\nIngresos/Abonos: -${formatMoney(slice.refunds, currency)} (${(share * 100).toFixed(1)}%)\n${slice.transactionCount} mov.`}
-                        </title>
-                      </path>
-                    );
-                  })}
+                      return (
+                        <path
+                          key={slice.key}
+                          d={pathD}
+                          fill={slice.color}
+                          className={`pie-slice ${
+                            activeInflowKey &&
+                            activeInflowSlice &&
+                            activeInflowKey !== slice.key
+                              ? 'pie-slice--dimmed'
+                              : ''
+                          }`}
+                          onMouseEnter={() => setHovered({ kind: 'inflow', key: slice.key })}
+                          onMouseLeave={() => setHovered(null)}
+                          onClick={() => handleToggleSlice(slice)}
+                        >
+                          <title>
+                            {`${slice.label} (${slice.categoryLabel})\nIngresos/Abonos: -${formatMoney(slice.refunds, currency)} (${(share * 100).toFixed(1)}%)\n${slice.transactionCount} mov.`}
+                          </title>
+                        </path>
+                      );
+                    })
+                  )}
 
                   <text x="120" y="109" textAnchor="middle" className="pie-center-label">
                     {activeInflowSlice
@@ -307,12 +355,16 @@ export function CategoryBreakdownPanel({
                     textAnchor="middle"
                     className="pie-center-value pie-center-value--positive"
                   >
-                    -{formatMoney(activeInflowSlice ? activeInflowSlice.refunds : totalInflows, currency)}
+                    {totalInflows > 0 || activeInflowSlice
+                      ? `-${formatMoney(activeInflowSlice ? activeInflowSlice.refunds : totalInflows, currency)}`
+                      : formatMoney(0, currency)}
                   </text>
                   <text x="120" y="144" textAnchor="middle" className="pie-center-sub">
                     {activeInflowSlice && totalInflows > 0
                       ? `${((activeInflowSlice.refunds / totalInflows) * 100).toFixed(1)}% · ${activeInflowSlice.transactionCount} mov.`
-                      : `${inflowSlices.length} ${inflowSlices.length === 1 ? 'subcategoría' : 'subcategorías'}`}
+                      : hiddenInflowCount > 0
+                        ? `${visibleInflowSlices.length}/${inflowSlices.length} visibles`
+                        : `${inflowSlices.length} ${inflowSlices.length === 1 ? 'subcategoría' : 'subcategorías'}`}
                   </text>
                 </svg>
               </div>
@@ -331,35 +383,39 @@ export function CategoryBreakdownPanel({
                   role="img"
                   aria-label="Gráfica de pastel de cargos y gastos por subcategoría"
                 >
-                  {expensePieGeometry.map(({ slice, share, startAngle, endAngle }) => {
-                    const isSelected = selectedPairKey === slice.key;
-                    const isHovered = hovered?.kind === 'expense' && hovered.key === slice.key;
-                    const outerR = isSelected || isHovered ? 104 : 98;
-                    const innerR = 58;
-                    const pathD = buildDonutArcPath(120, 120, outerR, innerR, startAngle, endAngle);
+                  {expensePieGeometry.length === 0 ? (
+                    <circle cx="120" cy="120" r="78" className="pie-empty-ring" />
+                  ) : (
+                    expensePieGeometry.map(({ slice, share, startAngle, endAngle }) => {
+                      const isSelected = selectedPairKey === slice.key;
+                      const isHovered = hovered?.kind === 'expense' && hovered.key === slice.key;
+                      const outerR = isSelected || isHovered ? 104 : 98;
+                      const innerR = 58;
+                      const pathD = buildDonutArcPath(120, 120, outerR, innerR, startAngle, endAngle);
 
-                    return (
-                      <path
-                        key={slice.key}
-                        d={pathD}
-                        fill={slice.color}
-                        className={`pie-slice ${
-                          activeExpenseKey &&
-                          activeExpenseSlice &&
-                          activeExpenseKey !== slice.key
-                            ? 'pie-slice--dimmed'
-                            : ''
-                        }`}
-                        onMouseEnter={() => setHovered({ kind: 'expense', key: slice.key })}
-                        onMouseLeave={() => setHovered(null)}
-                        onClick={() => handleToggleSlice(slice)}
-                      >
-                        <title>
-                          {`${slice.label} (${slice.categoryLabel})\nNeto: ${formatMoney(slice.net, currency)} (${(share * 100).toFixed(1)}%)\n${slice.transactionCount} mov.`}
-                        </title>
-                      </path>
-                    );
-                  })}
+                      return (
+                        <path
+                          key={slice.key}
+                          d={pathD}
+                          fill={slice.color}
+                          className={`pie-slice ${
+                            activeExpenseKey &&
+                            activeExpenseSlice &&
+                            activeExpenseKey !== slice.key
+                              ? 'pie-slice--dimmed'
+                              : ''
+                          }`}
+                          onMouseEnter={() => setHovered({ kind: 'expense', key: slice.key })}
+                          onMouseLeave={() => setHovered(null)}
+                          onClick={() => handleToggleSlice(slice)}
+                        >
+                          <title>
+                            {`${slice.label} (${slice.categoryLabel})\nNeto: ${formatMoney(slice.net, currency)} (${(share * 100).toFixed(1)}%)\n${slice.transactionCount} mov.`}
+                          </title>
+                        </path>
+                      );
+                    })
+                  )}
 
                   <text x="120" y="109" textAnchor="middle" className="pie-center-label">
                     {activeExpenseSlice
@@ -377,7 +433,9 @@ export function CategoryBreakdownPanel({
                   <text x="120" y="144" textAnchor="middle" className="pie-center-sub">
                     {activeExpenseSlice && totalPositiveNet > 0
                       ? `${((activeExpenseSlice.net / totalPositiveNet) * 100).toFixed(1)}% · ${activeExpenseSlice.transactionCount} mov.`
-                      : `${positiveSlices.length} subcategorías`}
+                      : hiddenExpenseCount > 0
+                        ? `${visiblePositiveSlices.length}/${positiveSlices.length} visibles`
+                        : `${positiveSlices.length} subcategorías`}
                   </text>
                 </svg>
               </div>
@@ -388,25 +446,56 @@ export function CategoryBreakdownPanel({
             <ul className="pie-legend">
               {hasInflows && hasTwoPies && (
                 <li className="pie-legend__section-label pie-legend__section-label--positive pie-legend__section-label--first">
-                  Ingresos, abonos y reembolsos ({inflowSlices.length})
+                  Ingresos, abonos y reembolsos (
+                  {hiddenInflowCount > 0
+                    ? `${visibleInflowSlices.length}/${inflowSlices.length}`
+                    : inflowSlices.length}
+                  )
                 </li>
               )}
 
               {inflowSlices.map((slice) => {
-                const pct = totalInflows > 0 ? (slice.refunds / totalInflows) * 100 : 0;
+                const isHidden = hiddenSet.has(makeHideId('inflow', slice.key));
+                const pct = !isHidden && totalInflows > 0 ? (slice.refunds / totalInflows) * 100 : 0;
                 const isSelected = selectedPairKey === slice.key;
 
                 return (
-                  <li key={`inf-${slice.key}`}>
+                  <li key={`inf-${slice.key}`} className="pie-legend__item">
+                    <label
+                      className="pie-legend__toggle"
+                      title={
+                        isHidden
+                          ? `Mostrar ${slice.label} en el pastel`
+                          : `Ocultar ${slice.label} del pastel y recalcular porcentajes`
+                      }
+                    >
+                      <input
+                        type="checkbox"
+                        checked={!isHidden}
+                        onChange={() => toggleHidden('inflow', slice.key)}
+                        aria-label={`Incluir ${slice.label} en el pastel de ingresos`}
+                      />
+                    </label>
                     <button
                       type="button"
-                      className={`pie-legend__row ${isSelected ? 'pie-legend__row--selected' : ''}`}
-                      onMouseEnter={() => setHovered({ kind: 'inflow', key: slice.key })}
+                      className={`pie-legend__row ${isSelected ? 'pie-legend__row--selected' : ''} ${
+                        isHidden ? 'pie-legend__row--hidden' : ''
+                      }`}
+                      onMouseEnter={() => {
+                        if (!isHidden) {
+                          setHovered({ kind: 'inflow', key: slice.key });
+                        }
+                      }}
                       onMouseLeave={() => setHovered(null)}
                       onClick={() => handleToggleSlice(slice)}
                     >
                       <span className="pie-legend__left">
-                        <span className="dot" style={{ backgroundColor: slice.color }} />
+                        <span
+                          className="dot"
+                          style={{
+                            backgroundColor: isHidden ? 'var(--border-strong)' : slice.color,
+                          }}
+                        />
                         <span className="pie-legend__titles">
                           <strong>{slice.label}</strong>
                           <span className="pie-legend__meta">
@@ -420,7 +509,7 @@ export function CategoryBreakdownPanel({
 
                       <span className="pie-legend__right tabular-nums text-positive">
                         <strong>-{formatMoney(slice.refunds, currency)}</strong>
-                        <span className="muted">{pct.toFixed(1)}%</span>
+                        <span className="muted">{isHidden ? 'Oculto' : `${pct.toFixed(1)}%`}</span>
                       </span>
                     </button>
                   </li>
@@ -429,25 +518,57 @@ export function CategoryBreakdownPanel({
 
               {hasExpenses && hasTwoPies && (
                 <li className="pie-legend__section-label pie-legend__section-label--divider">
-                  Cargos y gastos ({positiveSlices.length})
+                  Cargos y gastos (
+                  {hiddenExpenseCount > 0
+                    ? `${visiblePositiveSlices.length}/${positiveSlices.length}`
+                    : positiveSlices.length}
+                  )
                 </li>
               )}
 
               {positiveSlices.map((slice) => {
-                const pct = totalPositiveNet > 0 ? (slice.net / totalPositiveNet) * 100 : 0;
+                const isHidden = hiddenSet.has(makeHideId('expense', slice.key));
+                const pct =
+                  !isHidden && totalPositiveNet > 0 ? (slice.net / totalPositiveNet) * 100 : 0;
                 const isSelected = selectedPairKey === slice.key;
 
                 return (
-                  <li key={`exp-${slice.key}`}>
+                  <li key={`exp-${slice.key}`} className="pie-legend__item">
+                    <label
+                      className="pie-legend__toggle"
+                      title={
+                        isHidden
+                          ? `Mostrar ${slice.label} en el pastel`
+                          : `Ocultar ${slice.label} del pastel y recalcular porcentajes`
+                      }
+                    >
+                      <input
+                        type="checkbox"
+                        checked={!isHidden}
+                        onChange={() => toggleHidden('expense', slice.key)}
+                        aria-label={`Incluir ${slice.label} en el pastel de gastos`}
+                      />
+                    </label>
                     <button
                       type="button"
-                      className={`pie-legend__row ${isSelected ? 'pie-legend__row--selected' : ''}`}
-                      onMouseEnter={() => setHovered({ kind: 'expense', key: slice.key })}
+                      className={`pie-legend__row ${isSelected ? 'pie-legend__row--selected' : ''} ${
+                        isHidden ? 'pie-legend__row--hidden' : ''
+                      }`}
+                      onMouseEnter={() => {
+                        if (!isHidden) {
+                          setHovered({ kind: 'expense', key: slice.key });
+                        }
+                      }}
                       onMouseLeave={() => setHovered(null)}
                       onClick={() => handleToggleSlice(slice)}
                     >
                       <span className="pie-legend__left">
-                        <span className="dot" style={{ backgroundColor: slice.color }} />
+                        <span
+                          className="dot"
+                          style={{
+                            backgroundColor: isHidden ? 'var(--border-strong)' : slice.color,
+                          }}
+                        />
                         <span className="pie-legend__titles">
                           <strong>{slice.label}</strong>
                           <span className="pie-legend__meta">
@@ -464,7 +585,7 @@ export function CategoryBreakdownPanel({
 
                       <span className="pie-legend__right tabular-nums">
                         <strong>{formatMoney(slice.net, currency)}</strong>
-                        <span className="muted">{pct.toFixed(1)}%</span>
+                        <span className="muted">{isHidden ? 'Oculto' : `${pct.toFixed(1)}%`}</span>
                       </span>
                     </button>
                   </li>

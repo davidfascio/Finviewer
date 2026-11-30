@@ -32,7 +32,7 @@ export function TransactionsTable({
 }: TransactionsTableProps) {
   const [search, setSearch] = useState('');
   const [typeFilter, setTypeFilter] = useState<TransactionType | 'ALL'>('ALL');
-  // Soporta 'ALL', 'channel:<PurchaseChannel>' o 'sub:<categoryId>::<subcategoryId>'
+  // Soporta 'ALL', 'channel:<PurchaseChannel>', 'cat:<categoryId>' o 'sub:<categoryId>::<subcategoryId>'
   const [channelOrSubFilter, setChannelOrSubFilter] = useState<string>('ALL');
   const [showPayments, setShowPayments] = useState(false);
 
@@ -41,17 +41,19 @@ export function TransactionsTable({
     [transactions],
   );
 
-  // Cuenta cuántas transacciones existen por subcategoría para dar contexto en el selector.
-  const subcategoryCounts = useMemo(() => {
-    const counts = new Map<string, number>();
+  // Cuenta cuántas transacciones existen por categoría y subcategoría para dar contexto en el selector.
+  const { categoryCounts, subcategoryCounts } = useMemo(() => {
+    const catCounts = new Map<string, number>();
+    const subCounts = new Map<string, number>();
     for (const tx of transactions) {
       if (!showPayments && tx.isExcludedFromSpend) {
         continue;
       }
+      catCounts.set(tx.categoryId, (catCounts.get(tx.categoryId) ?? 0) + 1);
       const key = `${tx.categoryId}::${tx.subcategoryId}`;
-      counts.set(key, (counts.get(key) ?? 0) + 1);
+      subCounts.set(key, (subCounts.get(key) ?? 0) + 1);
     }
-    return counts;
+    return { categoryCounts: catCounts, subcategoryCounts: subCounts };
   }, [transactions, showPayments]);
 
   const filtered = useMemo(() => {
@@ -74,6 +76,11 @@ export function TransactionsTable({
         if (channelOrSubFilter.startsWith('channel:')) {
           const expectedChannel = channelOrSubFilter.slice('channel:'.length) as PurchaseChannel;
           if (tx.channel !== expectedChannel) {
+            return false;
+          }
+        } else if (channelOrSubFilter.startsWith('cat:')) {
+          const expectedCat = channelOrSubFilter.slice('cat:'.length);
+          if (tx.categoryId !== expectedCat) {
             return false;
           }
         } else if (channelOrSubFilter.startsWith('sub:')) {
@@ -208,35 +215,45 @@ export function TransactionsTable({
           <option value="interest">Intereses</option>
           <option value="payment">Pagos a tarjeta</option>
           <option value="investment">Inversiones (No gasto)</option>
+          <option value="yield">Rendimientos (Inversión)</option>
+          <option value="investment_interest">Intereses ganados (Inversión)</option>
+          <option value="tax_withholding">Retenciones ISR</option>
         </select>
 
         <select
           className="input-control"
-          aria-label="Filtrar por canal o subcategoría"
+          aria-label="Filtrar por canal, categoría o subcategoría"
           value={channelOrSubFilter}
           onChange={(e) => setChannelOrSubFilter(e.target.value)}
         >
-          <option value="ALL">Todos los canales y subcategorías</option>
+          <option value="ALL">Todos los canales, categorías y subcategorías</option>
           <optgroup label="Canales generales">
             <option value="channel:online">Canal: En línea</option>
             <option value="channel:physical">Canal: Sucursal física</option>
             <option value="channel:subscription">Canal: Suscripción</option>
             <option value="channel:other">Canal: Otro</option>
           </optgroup>
-          {categoriesConfig.categories.map((category) => (
-            <optgroup key={category.id} label={category.label}>
-              {category.subcategories.map((sub) => {
-                const pairKey = `${category.id}::${sub.id}`;
-                const count = subcategoryCounts.get(pairKey) ?? 0;
-                return (
-                  <option key={pairKey} value={`sub:${pairKey}`}>
-                    {sub.label}
-                    {count > 0 ? ` (${count})` : ''}
-                  </option>
-                );
-              })}
-            </optgroup>
-          ))}
+          {categoriesConfig.categories.map((category) => {
+            const catCount = categoryCounts.get(category.id) ?? 0;
+            return (
+              <optgroup key={category.id} label={category.label}>
+                <option value={`cat:${category.id}`}>
+                  Todas en {category.label}
+                  {catCount > 0 ? ` (${catCount})` : ''}
+                </option>
+                {category.subcategories.map((sub) => {
+                  const pairKey = `${category.id}::${sub.id}`;
+                  const count = subcategoryCounts.get(pairKey) ?? 0;
+                  return (
+                    <option key={pairKey} value={`sub:${pairKey}`}>
+                      ↳ {sub.label}
+                      {count > 0 ? ` (${count})` : ''}
+                    </option>
+                  );
+                })}
+              </optgroup>
+            );
+          })}
         </select>
 
         <label className="checkbox-control">
@@ -344,7 +361,9 @@ export function TransactionsTable({
                               ? 'pill--chase'
                               : tx.accountId === 'bbva_debito'
                                 ? 'pill--bbva-debit'
-                                : 'pill--bbva'
+                                : tx.accountId === 'nafin_inversion'
+                                  ? 'pill--nafin'
+                                  : 'pill--bbva'
                           }`}
                         >
                           {getAccountShortName(tx.accountId)}

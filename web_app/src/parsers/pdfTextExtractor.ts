@@ -131,15 +131,24 @@ export async function extractDocumentFromPdfBuffer(
 
   for (let pageNum = 1; pageNum <= pdfDoc.numPages; pageNum += 1) {
     const page = await pdfDoc.getPage(pageNum);
+    const rotation = page.rotate ?? 0;
+    const viewport = rotation !== 0 ? page.getViewport({ scale: 1 }) : null;
     const content = await page.getTextContent();
     const positioned: PositionedItem[] = [];
 
     for (const rawItem of content.items) {
       if ('str' in rawItem && Array.isArray(rawItem.transform) && rawItem.transform.length >= 6) {
+        let x = Number(rawItem.transform[4]);
+        let y = Number(rawItem.transform[5]);
+        if (viewport) {
+          const tx = pdfjsLib.Util.transform(viewport.transform, rawItem.transform);
+          x = Number(tx[4]);
+          y = viewport.height - Number(tx[5]);
+        }
         positioned.push({
           str: rawItem.str,
-          x: Number(rawItem.transform[4]),
-          y: Number(rawItem.transform[5]),
+          x,
+          y,
           width: typeof rawItem.width === 'number' ? rawItem.width : 0,
         });
       }

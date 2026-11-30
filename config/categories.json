@@ -24,6 +24,13 @@
       "institution": "BBVA",
       "maskedNumber": "XXXXXX6802",
       "nativeCurrency": "MXN"
+    },
+    "nafin_inversion": {
+      "id": "nafin_inversion",
+      "name": "Inversión NAFIN (CETESDirecto)",
+      "institution": "NAFIN",
+      "maskedNumber": "CLABE ...3951",
+      "nativeCurrency": "MXN"
     }
   },
   "categories": [
@@ -578,6 +585,46 @@
           "id": "cargos_interbancarios",
           "label": "Cargos Interbancarios (TDC Externa)",
           "keywords": []
+        }
+      ]
+    },
+    {
+      "id": "inversiones_nafin",
+      "label": "Inversiones NAFIN / CETESDirecto",
+      "color": "#0284C7",
+      "subcategories": [
+        {
+          "id": "rendimiento_bonddia",
+          "label": "Rendimiento BONDDIA",
+          "keywords": [
+            "RENDIMIENTO BONDDIA"
+          ]
+        },
+        {
+          "id": "rendimiento_enerfin",
+          "label": "Rendimiento ENERFIN",
+          "keywords": [
+            "RENDIMIENTO ENERFIN"
+          ]
+        },
+        {
+          "id": "intereses_inversion",
+          "label": "Intereses de Inversión (CETES)",
+          "keywords": [
+            "INTERESES NAFIN",
+            "INTERESES DEL PERIODO",
+            "INTERESES DEL PERÍODO",
+            "PAGO INTERESES CUPON"
+          ]
+        },
+        {
+          "id": "retencion_isr",
+          "label": "Retención ISR (Inversión)",
+          "keywords": [
+            "RETENCION ISR",
+            "RETENCIÓN ISR",
+            "ISR RETENIDO"
+          ]
         }
       ]
     },

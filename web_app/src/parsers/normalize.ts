@@ -14,6 +14,7 @@ import type {
   CurrencyCode,
   FxInfo,
   GrossNetBreakdown,
+  InvestmentMonthlySummary,
   IsoDateString,
   MonthlySummary,
   MsiActivePlanSummary,
@@ -164,6 +165,23 @@ function classifyTransactionType(
 ): { transactionType: TransactionType; isExcludedFromSpend: boolean } {
   const descUpper = normalizeText(raw.description_raw);
   const rules = categoriesConfig.transactionTypeRules;
+
+  if (raw.account_id === 'nafin_inversion') {
+    if (
+      raw.amount_native > 0 &&
+      (descUpper.includes('RETENCION ISR') ||
+        descUpper.includes('RETENCIÓN ISR') ||
+        descUpper.includes('ISR RETENIDO'))
+    ) {
+      return { transactionType: 'tax_withholding', isExcludedFromSpend: false };
+    }
+    if (raw.amount_native < 0) {
+      if (descUpper.includes('INTERESES')) {
+        return { transactionType: 'investment_interest', isExcludedFromSpend: false };
+      }
+      return { transactionType: 'yield', isExcludedFromSpend: false };
+    }
+  }
 
   if (matchesAnyPattern(descUpper, rules.paymentPatterns)) {
     return { transactionType: 'payment', isExcludedFromSpend: true };
@@ -404,6 +422,7 @@ function buildMonthlySummaries(transactions: NormalizedTransaction[]): MonthlySu
         amazon_chase: makeAcc(),
         bbva_oro: makeAcc(),
         bbva_debito: makeAcc(),
+        nafin_inversion: makeAcc(),
       };
       const byCategory = new Map<string, Accumulator>();
       const bySubcategory = new Map<string, Accumulator>();
@@ -472,6 +491,7 @@ function buildMonthlySummaries(transactions: NormalizedTransaction[]): MonthlySu
           amazon_chase: accToBreakdown(byAccount.amazon_chase),
           bbva_oro: accToBreakdown(byAccount.bbva_oro),
           bbva_debito: accToBreakdown(byAccount.bbva_debito),
+          nafin_inversion: accToBreakdown(byAccount.nafin_inversion),
         },
         byCategory: categoryBreakdowns,
       };
@@ -654,10 +674,25 @@ function reconcileDebitCardPayments(
   });
 }
 
+function deduplicateInvestmentSummaries(
+  summaries: InvestmentMonthlySummary[],
+): InvestmentMonthlySummary[] {
+  const map = new Map<string, InvestmentMonthlySummary>();
+  for (const item of summaries) {
+    if (!item.calendarMonth) {
+      continue;
+    }
+    const key = `${item.accountId ?? 'nafin_inversion'}::${item.calendarMonth}`;
+    map.set(key, item);
+  }
+  return Array.from(map.values()).sort((a, b) => a.calendarMonth.localeCompare(b.calendarMonth));
+}
+
 export function consolidateRawTransactions(
   rawTransactions: RawTransaction[],
   referenceFxRate: number = DEFAULT_FX_RATE,
   baseCurrency: CurrencyCode = 'MXN',
+  investmentSummaries: InvestmentMonthlySummary[] = [],
 ): ConsolidatedFinanceDataset {
   const seen = new Map<string, NormalizedTransaction>();
 
@@ -711,6 +746,8 @@ export function consolidateRawTransactions(
     }),
   );
 
+  const dedupedInvestments = deduplicateInvestmentSummaries(investmentSummaries);
+
   return {
     schemaVersion: SCHEMA_VERSION,
     generatedAt: new Date().toISOString(),
@@ -720,5 +757,6 @@ export function consolidateRawTransactions(
     transactions: deduped,
     monthlySummaries: buildMonthlySummaries(deduped),
     activeMsiPlans: buildActiveMsiPlans(deduped, referenceFxRate),
+    ...(dedupedInvestments.length > 0 ? { investmentSummaries: dedupedInvestments } : {}),
   };
 }
